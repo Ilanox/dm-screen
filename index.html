@@ -961,7 +961,7 @@ const Prep = (() => {
     }
   }
   function line() {
-    const pc = new RTCPeerConnection();   // no outside server: the phone is on the table's Wi-Fi and reaches the laptop directly
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });   // tells each side its address as the internet sees it, for a phone on mobile data
     pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && live.pc === pc) hangUp(); };
     return live.pc = pc;
   }
@@ -1011,8 +1011,13 @@ const Prep = (() => {
       for (let i = 0; i < 45 && live.pc === pc && !live.on; i++) {
         await new Promise(res => setTimeout(res, 2000));
         const a = await file('live/answer.json').catch(() => null);
-        if (a?.data.id === id) { await pc.setRemoteDescription({ type: 'answer', sdp: a.data.sdp }); break; }
-        if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up, and the phone on the same Wi-Fi.');
+        if (a?.data.id === id) {
+          await pc.setRemoteDescription({ type: 'answer', sdp: a.data.sdp });
+          show('Found the table, connecting…');
+          setTimeout(() => { if (live.pc === pc && !live.on) { hangUp(true); show('The table answered, but the phone couldn’t reach the laptop. Put both on the same Wi-Fi or hotspot and try again.', true); } }, 20000);
+          break;
+        }
+        if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up.');
       }
     } catch (e) {
       hangUp(true);
@@ -1048,7 +1053,14 @@ const Prep = (() => {
       await pc.setRemoteDescription({ type: 'offer', sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
-      await leave('live/answer.json', { id, sdp: pc.localDescription.sdp });
+      // The browser hides this laptop's addresses behind names only its own Wi-Fi can look up. A phone that is the
+      // hotspot, or on mobile data, can't, so the laptop program says what the addresses really are.
+      let mine = pc.localDescription.sdp;
+      try {
+        const { addrs } = await (await fetch('/api/addrs')).json();
+        mine = mine.replace(/^a=candidate:.* [\w-]+\.local .*\r?\n/gm, l => l + addrs.map(a => l.replace(/[\w-]+\.local/, a)).join(''));
+      } catch {}
+      await leave('live/answer.json', { id, sdp: mine });
       setTimeout(() => { if (live.pc === pc && !live.on) hangUp(); }, 40000);   // the phone never came
     } catch {}
   }
