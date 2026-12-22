@@ -961,7 +961,7 @@ const Prep = (() => {
     }
   }
   function line() {
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });   // only needed when the phone is not on the table's Wi-Fi
+    const pc = new RTCPeerConnection();   // no outside server: the phone is on the table's Wi-Fi and reaches the laptop directly
     pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && live.pc === pc) hangUp(); };
     return live.pc = pc;
   }
@@ -1012,7 +1012,7 @@ const Prep = (() => {
         await new Promise(res => setTimeout(res, 2000));
         const a = await file('live/answer.json').catch(() => null);
         if (a?.data.id === id) { await pc.setRemoteDescription({ type: 'answer', sdp: a.data.sdp }); break; }
-        if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up.');
+        if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up, and the phone on the same Wi-Fi.');
       }
     } catch (e) {
       hangUp(true);
