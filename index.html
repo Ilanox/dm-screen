@@ -80,6 +80,8 @@ main{display:grid;grid-template-columns:330px minmax(0,1fr) 380px;min-height:0}
 #preview.offline #previewOff{opacity:1}
 #previewNote{position:absolute;left:0;right:0;bottom:0;padding:14px 9px 5px;font-size:11px;color:#e6dccb;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:2}
 #previewNote:empty{display:none}
+#previewFx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+#fxBtns button{padding:6px 0;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 #liveTitle{font:500 22px/1.2 var(--serif);margin-top:-4px}
 #liveTitle.off{color:var(--muted);font-style:italic}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -167,6 +169,22 @@ main{display:grid;grid-template-columns:330px minmax(0,1fr) 380px;min-height:0}
 #cbForm{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
 #cbForm .full{grid-column:1/-1}
 #cbForm input{padding:7px 9px}
+.cb .by{font:italic 14px var(--serif);color:var(--gold-dim);white-space:nowrap}
+/* the campaign's characters */
+#paCampaign{font:500 18px var(--serif)}
+.pc{padding:10px 20px 9px;border-bottom:1px solid var(--row)}
+.pc .l1{display:flex;gap:10px;align-items:baseline}
+.pc .nm{flex:1;min-width:0;font:500 17px/1.2 var(--serif)}
+.pc.npc .nm{color:#c8b07c}
+.pc .by{font:italic 15px var(--serif);color:var(--gold);white-space:nowrap}
+.pc .st{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pc .note{font:italic 15px/1.35 var(--serif);color:#d8cebd;margin-top:3px;white-space:pre-wrap}
+.pc .l2{display:flex;gap:10px;margin-top:5px}
+.pc .l2 .mini:disabled{opacity:.6}
+#paForm{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+#paForm input{padding:7px 9px;grid-column:span 2}
+#paForm .half{grid-column:span 5}
+#paForm .full{grid-column:1/-1}
 .empty-sm{color:var(--muted);font:italic 15px var(--serif);padding:16px 20px}
 
 /* dice */
@@ -227,6 +245,79 @@ header{position:relative}
 /* notes */
 #notes{flex:1;resize:none;font:17px/1.55 var(--serif);padding:14px;margin-bottom:16px}
 
+/* ───── the tavern ─────
+   The room: soot-dark timber walls, firelight from the hearth in the corner, brass fittings. The sign hangs under
+   the beam, the scenes hang on the wall in frames, and the notes are the one sheet of paper on the table.
+   The display window keeps its own colours. */
+body:not(.display){
+  --bg:#0d0907;--panel:#1e140c;--line:#38261a;--line2:#5a3d24;--row:#27190f;
+  --gold:#d6a54e;--gold-dim:#8f6a32;--text:#efe2c8;--muted:#a08c70;--danger:#b9462f;--ember:#e58a3a;
+}
+body{
+  background:
+    radial-gradient(ellipse 60% 55% at 0% 100%,rgba(229,138,58,.15),transparent 70%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.42) 0 2px,rgba(255,210,150,.03) 2px 3px,transparent 3px 190px),
+    repeating-linear-gradient(90deg,transparent 0 5px,rgba(0,0,0,.05) 5px 6px,transparent 6px 11px),
+    linear-gradient(#2b1b10,#1a100a);
+}
+body:not(.display)::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:40;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 55% 50% at 0% 100%,rgba(255,150,60,.11),transparent 70%);animation:hearth 7s infinite}
+@keyframes hearth{0%,100%{opacity:.55}12%{opacity:.9}19%{opacity:.6}33%{opacity:1}41%{opacity:.7}58%{opacity:.95}66%{opacity:.5}83%{opacity:.85}}
+@media (prefers-reduced-motion:reduce){body:not(.display)::after{animation:none}}
+::-webkit-scrollbar-thumb{background:#4a2f1a;border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+
+/* the beam and the sign */
+header{position:relative;z-index:5;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.06) 9px 10px),linear-gradient(#3b2515,#22150c);
+  border-bottom:2px solid #0a0604;box-shadow:0 1px 0 rgba(214,165,78,.28),0 8px 18px rgba(0,0,0,.5)}
+.brand{position:relative;z-index:6;gap:0;padding:9px 16px 8px;margin:6px 0 -16px;color:#f0cf8a;letter-spacing:.14em;text-shadow:0 1px 0 #000;
+  background:linear-gradient(#4d311b,#2c1b0f);border:1px solid #0b0705;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(214,165,78,.5),0 7px 12px rgba(0,0,0,.6)}
+.brand::before,.brand::after{content:"";position:absolute;top:-19px;width:2px;height:18px;border:none;transform:none;
+  background:repeating-linear-gradient(#a07a3c 0 3px,#3a2816 3px 5px)}
+.brand::before{left:14px}
+.brand::after{right:14px}
+
+/* panelling */
+.col{background:linear-gradient(rgba(22,13,7,.8),rgba(13,8,5,.88))}
+#left{border-right:1px solid #080503;box-shadow:inset -1px 0 0 rgba(214,165,78,.1)}
+#tools{border-left:1px solid #080503;box-shadow:inset 1px 0 0 rgba(214,165,78,.1)}
+h2{font:italic 500 18px/1 var(--serif);letter-spacing:.01em;text-transform:none;color:#d9b56c}
+h2::after{background:linear-gradient(90deg,var(--gold-dim),transparent)}
+.tabs{gap:18px}
+.tab{font:italic 500 18px/1 var(--serif);letter-spacing:0;text-transform:none;padding:6px 0 10px}
+
+/* fittings */
+button{background:linear-gradient(#3d2717,#24160c);border:1px solid #0c0705;border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,214,150,.1),inset 0 0 0 1px rgba(214,165,78,.13)}
+button:hover{border-color:#0c0705;box-shadow:inset 0 1px 0 rgba(255,214,150,.14),inset 0 0 0 1px rgba(214,165,78,.5)}
+button.primary{background:linear-gradient(#e8c070,#b8862f);color:#22140a;border-color:#3a2710;text-shadow:0 1px 0 rgba(255,235,190,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 0 #160d06}
+button.primary:hover{background:linear-gradient(#f0cb80,#c4923a);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 0 #160d06}
+button.on{color:#f6d596;border-color:#0c0705;box-shadow:inset 0 0 0 1px var(--gold),0 0 14px rgba(229,138,58,.3)}
+button.danger:hover{border-color:#0c0705;box-shadow:inset 0 0 0 1px var(--danger)}
+button:disabled,button:disabled:hover{box-shadow:inset 0 0 0 1px rgba(214,165,78,.08)}
+button.link,button.link:hover,.mini,.mini:hover,.card .del,.track .rm{box-shadow:none}
+input[type=text],input[type=number],textarea,select{background:#120b06;border:1px solid #0a0604;box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 1px 0 rgba(255,214,150,.07)}
+.cb select,.inl{box-shadow:none}
+dialog{background:linear-gradient(#2c1c10,#1a100a);border:1px solid #0b0705;box-shadow:inset 0 0 0 1px rgba(214,165,78,.45),0 30px 80px rgba(0,0,0,.75)}
+
+/* pictures on the wall */
+#preview{border:7px solid #3b2515;border-image:linear-gradient(135deg,#6a4526,#2a190d 55%,#55371f) 1;border-radius:0;box-shadow:0 0 0 1px #080503,0 14px 30px rgba(0,0,0,.6)}
+.card{border:5px solid #3b2515;border-image:linear-gradient(135deg,#5c3b21,#2a190d 50%,#4a2f1a) 1;border-radius:0;box-shadow:0 0 0 1px #080503,0 8px 16px rgba(0,0,0,.55)}
+.card::before{content:"";position:absolute;inset:0;border:1px solid rgba(214,165,78,.45);z-index:2;pointer-events:none}
+.card:hover{border-image:linear-gradient(135deg,#7a5230,#3a2414 50%,#674426) 1;box-shadow:0 0 0 1px #080503,0 14px 24px rgba(0,0,0,.6)}
+.card.live{border-image:linear-gradient(135deg,#f3d58c,#b8862f 50%,#e8c070) 1;box-shadow:0 0 0 1px #080503,0 0 30px rgba(229,138,58,.5)}
+.empty{border-color:var(--gold-dim)}
+
+/* the sheet of paper */
+#notes{color:#2b1c10;caret-color:#2b1c10;line-height:1.55;border:1px solid #6b4a26;border-radius:2px;
+  background:repeating-linear-gradient(transparent 0 calc(1.55em - 1px),rgba(120,80,40,.2) calc(1.55em - 1px) 1.55em) 0 14px local,radial-gradient(ellipse at 30% 20%,#efe1bf,#dcc79b 70%,#c9b081);
+  box-shadow:inset 0 0 40px rgba(120,80,30,.35),0 6px 14px rgba(0,0,0,.5)}
+#notes::placeholder{color:#8a7350}
+#notes::selection{background:#6b4a26;color:#f3e6c8}
+#notes:focus{border-color:#a07a3c}
+@media (max-width:820px){
+  .brand{margin:0}
+  .brand::before,.brand::after{display:none}
+}
+
 /* ───── prep from the phone ───── */
 #prepState{color:var(--muted);font-size:12px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #prepState.bad{color:#f0a091;white-space:normal}
@@ -235,6 +326,10 @@ header{position:relative}
 #prepBar.show{display:flex}
 #prepBar span{flex:1;min-width:200px}
 #phoneBody a{color:var(--gold)}
+#remoteBtn{display:none}
+body.prep.linked #remoteBtn{display:inline-block}
+body.remote #browse,body.remote #muAdd,body.remote #muGet,body.remote #muUrl{display:none}
+body.remote #remoteBtn{border-color:#0c0705;box-shadow:inset 0 0 0 1px var(--gold),0 0 14px rgba(229,138,58,.3);color:#f6d596}
 body.prep #previewOff,body.prep #castBtn,body.prep #openDisplay,body.prep #status,body.prep #spkBtn,body.prep #phoneBtn{display:none}
 @media (max-width:820px){
   html:not(:has(body.display)),body:not(.display){height:auto}
@@ -283,12 +378,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
 #titleCard .rule{width:16vw;height:1px;margin:2.2vw auto;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 #titleCard p{font:italic 2.5vw/1.3 var(--serif);color:#dccfb6;text-shadow:0 2px 14px #000}
 #titleCard p:empty{display:none}
-#rollPop{position:fixed;top:9vh;left:50%;transform:translateX(-50%) scale(.92);z-index:12;text-align:center;opacity:0;transition:opacity .4s,transform .4s}
-#rollPop.on{opacity:1;transform:translateX(-50%) scale(1)}
-#rollPop .n{font:700 10vw/1 var(--display);color:#f1e6cf;text-shadow:0 4px 40px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
-#rollPop .l{font:italic 2.1vw var(--serif);color:#dccfb6;text-shadow:0 2px 10px #000;margin-top:.6vw}
-#rollPop.crit .n{color:#ecc46f;text-shadow:0 0 50px rgba(236,196,111,.55),0 4px 40px #000}
-#rollPop.fumble .n{color:#dc664b}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:12;pointer-events:none}
 #hint{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);color:#777;font:13px system-ui;transition:opacity 1s;z-index:20}
 #hint.gone{opacity:0}
 </style>
@@ -301,6 +391,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
   <span id="prepState"></span>
   <span class="spacer"></span>
   <span class="keys"><b>1–9</b> scene · <b>B</b> blackout · <b>T</b> next turn · <b>Space</b> video · <b>M</b> music · <b>D</b> day/night · <b>C</b> cast</span>
+  <button id="remoteBtn" title="Everything you press here happens on the laptop at the table">Control the table</button>
   <button id="phoneBtn" title="Let the DM prepare on a phone">Phone</button>
   <button id="openDisplay" title="For a second monitor or HDMI">Open window</button>
   <button class="primary" id="castBtn">Cast</button>
@@ -312,6 +403,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
       <h2>On the table</h2>
       <div id="preview">
         <div id="previewInner"></div>
+        <canvas id="previewFx"></canvas>
         <div id="previewNote"></div>
         <div class="msg" id="previewOff">Not on a TV</div>
       </div>
@@ -362,6 +454,15 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
     </section>
 
     <section class="stack">
+      <h2>Moments</h2>
+      <div class="seg c4" id="fxBtns"></div>
+      <div class="row">
+        <input type="text" id="fxText" placeholder="Words for the screen" title="Enter shows it">
+        <button id="fxSay">Show</button>
+      </div>
+    </section>
+
+    <section class="stack">
       <h2>Title card</h2>
       <input type="text" id="tcTitle" placeholder="The Sunken Crypt">
       <input type="text" id="tcSub" placeholder="Chapter two (optional)">
@@ -395,6 +496,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
   <aside class="col" id="tools">
     <nav class="tabs" id="tabs">
       <div class="tab" data-tab="combat">Combat</div>
+      <div class="tab" data-tab="party">Party</div>
       <div class="tab" data-tab="dice">Dice</div>
       <div class="tab" data-tab="music">Music</div>
       <div class="tab" data-tab="notes">Notes</div>
@@ -427,6 +529,33 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
           <button class="link" id="cbClearEnemies">Remove enemies</button>
           <span class="spacer"></span>
           <button class="link" id="cbClearAll">Clear all</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-party">
+      <input type="text" id="paCampaign" placeholder="Campaign name">
+      <div class="scroll" id="paList"></div>
+      <div class="foot">
+        <div id="paForm">
+          <input type="text" class="half" id="paName" placeholder="Character">
+          <input type="text" class="half" id="paBy" placeholder="Played by">
+          <input type="text" class="full" id="paWhat" placeholder="Who they are (e.g. Elf wizard, sage)">
+          <input type="number" id="paLevel" placeholder="Level" min="1" max="20">
+          <input type="number" id="paAc" placeholder="AC">
+          <input type="number" id="paHp" placeholder="HP">
+          <input type="text" id="paInit" placeholder="Init +2" title="The initiative bonus. It is added to a d20 when the character joins a fight.">
+          <input type="number" id="paPp" placeholder="Passive" title="Passive perception">
+          <input type="text" class="full" id="paNote" placeholder="For your eyes: secrets, hooks, what they want">
+        </div>
+        <div class="row">
+          <label class="check" title="An ally or companion that travels with the party"><input type="checkbox" id="paNpc"> Not a player</label>
+          <span class="spacer"></span>
+          <button class="link" id="paCancel" hidden>Cancel</button>
+          <button class="primary" id="paAdd">Add</button>
+        </div>
+        <div class="row fill">
+          <button id="paFight" title="Rolls initiative for each of them">Add everyone to the fight</button>
         </div>
       </div>
     </section>
@@ -526,7 +655,7 @@ const farFile = async url => {   // without the laptop program only sites that a
   throw new Error('That site doesn’t let the phone download it. Save the file to the phone and upload it.');
 };
 const Prep = (() => {
-  const KEYS = ['dm-settings', 'dm-title', 'dm-combat', 'dm-folders', 'dm-titles', 'dm-music', 'dm-notes'];
+  const KEYS = ['dm-settings', 'dm-title', 'dm-combat', 'dm-party', 'dm-folders', 'dm-titles', 'dm-music', 'dm-notes'];
   const STORES = { scenes: 'dm-screen', tracks: 'dm-sounds' };   // store: database
   const MAX = 60e6;   // GitHub takes a file of about this size in one request
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -687,7 +816,7 @@ const Prep = (() => {
   }
   const later = ms => { clearTimeout(timer); timer = setTimeout(send, ms); };
   function changed() {
-    if (applying) return;
+    if (applying || ON_PHONE && live.on) return;   // while the phone is a remote, the table's copy is the one that counts
     if (!mem.dirty) { mem.dirty = true; keep(); }
     if (!started) return;
     show(broken || 'Prep not saved yet', broken);
@@ -699,7 +828,7 @@ const Prep = (() => {
     try { pick === mine ? await send(true) : await take(now, true); } catch (e) { show(e.message, true); }
   }
   async function look() {   // has the other device saved something?
-    if (!key || busy || document.hidden || $('prepBar').classList.contains('show')) return;
+    if (!key || busy || live.on || document.hidden || $('prepBar').classList.contains('show')) return;
     try {
       const now = await remote(8000, true);
       if (!now || now.sha === (mem.sha || '')) return;
@@ -747,9 +876,181 @@ const Prep = (() => {
       show(e.name === 'TypeError' || e.name === 'TimeoutError' ? 'No internet: the prep wasn’t checked' : e.message, true);
     }
     started = true;
+    fairDice();
+    document.body.classList.add('linked');
+    if (ON_PHONE) { watchPresses(); $('remoteBtn').onclick = control; } else setInterval(listen, 5000);
     if (mem.dirty) later(4000);
     setInterval(look, 60000);
     document.addEventListener('visibilitychange', () => document.hidden ? mem.dirty && send() : look());   // a phone may never come back to this tab
+  }
+
+  /* ── the phone as a remote ──
+     The laptop at the table keeps doing the work: the TV, the music, the speaker. The phone only tells it what was
+     pressed. Both run this same page on the same prep, so "the third button in #atmoBtns" means the same on both,
+     and one seed per press makes dice and new ids come out the same on both.
+     The two find each other through the repository (live/offer.json and live/answer.json), then talk directly. */
+  const live = { pc: null, dc: null, on: false, timer: 0, tag: '', rng: null };
+  const realRandom = crypto.getRandomValues.bind(crypto), realId = crypto.randomUUID.bind(crypto);
+  function seed(n) {   // until this turn of the page is over, chance comes from n
+    let a = n >>> 0;
+    const rng = live.rng = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    setTimeout(() => { if (live.rng === rng) live.rng = null; });
+  }
+  function fairDice() {
+    crypto.getRandomValues = a => { if (!live.rng) return realRandom(a); for (let i = 0; i < a.length; i++) a[i] = live.rng() * 4294967296; return a; };
+    crypto.randomUUID = () => live.rng ? 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(live.rng() * 16).toString(16)) : realId();
+  }
+  function pathOf(t) {
+    const steps = [];
+    for (let e = t; e && e !== document.body; e = e.parentElement) {
+      if (e.id) return ['#' + CSS.escape(e.id), ...steps].join(' > ');
+      if (e.dataset.id) return [`[data-id="${CSS.escape(e.dataset.id)}"]`, ...steps].join(' > ');
+      steps.unshift(`:nth-child(${[...e.parentElement.children].indexOf(e) + 1})`);
+    }
+    return null;
+  }
+  const NOT_MIRRORED = '#remoteBtn,#phoneDlg,#prepBar,#browse,#muAdd,#muGet,input[type=file]';
+  function watchPresses() {   // on the phone
+    let now = null;   // the press being handled, with what its confirm and prompt questions were answered
+    const ask = { confirm: window.confirm.bind(window), prompt: window.prompt.bind(window) };
+    for (const k in ask) window[k] = (...a) => { const v = ask[k](...a); if (live.on && now) now.answers.push(v); return v; };
+    const tell = (e, more) => {
+      if (!live.on || !e.isTrusted || e.target.closest?.(NOT_MIRRORED)) return;
+      const path = pathOf(e.target);
+      if (!path) return;
+      const m = now = { path, answers: [], seed: Math.floor(Math.random() * 4294967296), ...more };
+      seed(m.seed);
+      setTimeout(() => { if (now === m) now = null; if (live.dc?.readyState === 'open') live.dc.send(JSON.stringify(m)); });
+    };
+    const field = t => t.matches?.('input,select,textarea');
+    document.addEventListener('click', e => { if (!field(e.target) && !e.target.closest('label')) tell(e, { e: 'click' }); }, true);
+    for (const type of ['input', 'change']) document.addEventListener(type, e => { if (field(e.target)) tell(e, { e: type, ...(/checkbox|radio/.test(e.target.type) ? { checked: e.target.checked } : { value: e.target.value }) }); }, true);
+    document.addEventListener('keydown', e => { if (field(e.target) && (e.key === 'Enter' || e.key === 'Escape')) tell(e, { e: 'key', key: e.key }); }, true);
+    document.addEventListener('focusout', e => { if (field(e.target)) tell(e, { e: 'blur' }); }, true);
+  }
+  function press(m) {   // on the laptop: do what was pressed on the phone
+    if (m.status != null) return;
+    const t = m.path && document.querySelector(m.path);
+    if (!t) return;
+    const answers = m.answers || [], real = { confirm: window.confirm, prompt: window.prompt };
+    window.confirm = () => answers.length ? answers.shift() : true;   // the DM already answered on the phone
+    window.prompt = () => answers.length ? answers.shift() : null;
+    seed(m.seed);
+    try {
+      if (m.e === 'click') t.click();
+      else if (m.e === 'input' || m.e === 'change') {
+        if ('checked' in m) t.checked = m.checked; else t.value = m.value;
+        t.dispatchEvent(new Event(m.e, { bubbles: true }));
+      } else if (m.e === 'key') t.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, bubbles: true }));
+      else if (m.e === 'blur') t.dispatchEvent(new FocusEvent('blur'));
+    } finally { Object.assign(window, real); }
+  }
+  async function file(path, tag) {   // a small file in the repository, or null when it isn't there or didn't change
+    const r = await gh('contents/' + path, { wait: 8000, headers: tag ? { 'If-None-Match': tag } : {} });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { sha: j.sha, tag: r.headers.get('ETag') || '', data: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\s/g, '')), c => c.charCodeAt(0)))) };
+  }
+  async function leave(path, data) {
+    for (let i = 0; i < 2; i++) {   // the prep being saved at the same moment makes GitHub refuse once
+      const old = await file(path);
+      const r = await gh('contents/' + path, { method: 'PUT', body: { message: 'Find the table', content: await b64(new Blob([JSON.stringify(data)])), ...(old ? { sha: old.sha } : {}) } });
+      if (r.ok) return;
+      if (i) throw refused(r.status);
+      await new Promise(res => setTimeout(res, 1200));
+    }
+  }
+  function line() {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });   // only needed when the phone is not on the table's Wi-Fi
+    pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && live.pc === pc) hangUp(); };
+    return live.pc = pc;
+  }
+  const gathered = pc => new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res());
+    setTimeout(res, 3500);
+  });
+  function hangUp(quiet) {
+    const was = live.on;
+    try { live.dc?.close(); live.pc?.close(); } catch {}
+    Object.assign(live, { pc: null, dc: null, on: false });
+    clearInterval(live.timer);
+    if (ON_PHONE) {
+      window.REMOTE = false;
+      document.body.classList.remove('remote');
+      $('remoteBtn').textContent = 'Control the table';
+      $('remoteBtn').disabled = false;
+      if (was && !quiet) show('The table is on its own again');
+      if (was) setTimeout(look, 2500);   // what happened at the table is the prep now
+    } else if (was) show('The phone let go');
+  }
+  async function control() {   // the phone asks for the table
+    if (live.on || live.pc) return hangUp();
+    const btn = $('remoteBtn');
+    btn.disabled = true;
+    try {
+      show('Saving the prep first…');
+      if (mem.dirty || !mem.sha) await send();
+      if (mem.dirty) throw new Error('The prep has to be saved before the table can follow it.');
+      show('Looking for the table…');
+      const pc = line(), dc = live.dc = pc.createDataChannel('dm');
+      dc.onopen = () => {
+        live.on = true;
+        window.REMOTE = true;   // the music plays at the table, not here
+        document.body.classList.add('remote');
+        btn.textContent = 'Let go of the table';
+        btn.disabled = false;
+        show('You control the table');
+      };
+      dc.onmessage = e => { try { const m = JSON.parse(e.data); if (m.status != null) show('You control the table · ' + m.status); } catch {} };
+      dc.onclose = () => live.dc === dc && hangUp();
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      const id = Date.now();
+      await leave('live/offer.json', { id, sdp: pc.localDescription.sdp, sha: mem.sha });
+      for (let i = 0; i < 45 && live.pc === pc && !live.on; i++) {
+        await new Promise(res => setTimeout(res, 2000));
+        const a = await file('live/answer.json').catch(() => null);
+        if (a?.data.id === id) { await pc.setRemoteDescription({ type: 'answer', sdp: a.data.sdp }); break; }
+        if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up.');
+      }
+    } catch (e) {
+      hangUp(true);
+      show(e.message, true);
+    }
+  }
+  async function listen() {   // the laptop looks for a phone that wants the table
+    if (live.pc || busy || document.hidden || $('prepBar').classList.contains('show')) return;
+    try {
+      const o = await file('live/offer.json', live.tag);
+      if (!o) return;
+      live.tag = o.tag;
+      const { id, sdp, sha } = o.data;
+      if (String(id) === localStorage.getItem('dm-prep-offer') || Math.abs(Date.now() - id) > 600000) return;
+      if (mem.dirty) await send();
+      if (sha !== mem.sha) {   // the phone prepared something this laptop hasn't loaded: load it, then answer
+        const now = await remote();
+        if (now.sha === sha && !mem.dirty) await take(now, true);
+        return;
+      }
+      localStorage.setItem('dm-prep-offer', id);
+      const pc = line();
+      pc.ondatachannel = e => {
+        const dc = live.dc = e.channel;
+        dc.onopen = () => {
+          live.on = true;
+          show('The phone controls this screen');
+          live.timer = setInterval(() => dc.readyState === 'open' && dc.send(JSON.stringify({ status: $('status').textContent })), 2000);
+        };
+        dc.onmessage = ev => { try { press(JSON.parse(ev.data)); } catch {} };
+        dc.onclose = () => live.dc === dc && hangUp();
+      };
+      await pc.setRemoteDescription({ type: 'offer', sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      await leave('live/answer.json', { id, sdp: pc.localDescription.sdp });
+      setTimeout(() => { if (live.pc === pc && !live.on) hangUp(); }, 40000);   // the phone never came
+    } catch {}
   }
 
   /* the Phone button on the laptop: link this laptop once, then hand the DM the link */
@@ -786,6 +1087,204 @@ const Prep = (() => {
   return { start, dialog };
 })();
 if (ON_PHONE) document.body.classList.add('prep');
+
+/* ═════════════════════ MOMENTS AND DICE ═════════════════════
+   A moment is a list of simple parts (flash, vig, ring, spray, banner, shake) with numbers. The panel decides the
+   numbers (MOMENTS); this draws them here, and Effects.kt draws the same parts on the TV. A new moment needs no new
+   TV app. Sizes are fractions of the screen's width, times are milliseconds. */
+const LAND = 900;   // a die comes to rest after this long
+function dieShape(sides) {   // an outline and the edges inside it, in a circle of radius 1
+  const ring = (n, r, turn = -90) => Array.from({ length: n }, (_, i) => { const a = (turn + i * 360 / n) * Math.PI / 180; return [Math.cos(a) * r, Math.sin(a) * r]; });
+  const seg = (a, b) => [a[0], a[1], b[0], b[1]];
+  if (sides === 4) { const o = ring(3, 1.08); return { out: o, seg: o.map(q => [0, .08, q[0], q[1]]) }; }
+  if (sides === 6) { const o = ring(4, 1.1, -45), i = ring(4, .76, -45); return { out: o, seg: i.map((q, k) => seg(q, i[(k + 1) % 4])) }; }
+  if (sides === 8) { const o = ring(6, 1); return { out: o, seg: [seg(o[0], o[2]), seg(o[2], o[4]), seg(o[4], o[0])] }; }
+  if (sides === 10 || sides === 100) { const o = [[0, -1.08], [.94, -.12], [0, 1.08], [-.94, -.12]], m = [0, .36]; return { out: o, seg: [seg(o[3], m), seg(m, o[1]), seg(m, o[2])] }; }
+  if (sides === 12) { const o = ring(10, 1), i = ring(5, .64); return { out: o, seg: [...i.map((q, k) => seg(q, i[(k + 1) % 5])), ...i.map((q, k) => seg(q, o[k * 2]))] }; }
+  if (sides === 20) { const o = ring(6, 1), i = ring(3, .66); return { out: o, seg: [...i.map((q, k) => seg(q, i[(k + 1) % 3])), ...i.flatMap((q, k) => [seg(q, o[k * 2]), seg(q, o[(k * 2 + 1) % 6]), seg(q, o[(k * 2 + 5) % 6])])] }; }
+  return { out: ring(24, 1), seg: [] };
+}
+function fxEngine(cv, shaken) {
+  const g = cv.getContext('2d');
+  let parts = [], die = null, raf = 0, sx = 0, sy = 0;
+  for (const f of ['700 20px Cinzel', 'italic 20px "EB Garamond"']) document.fonts?.load(f).catch(() => {});
+  const col = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const env = (t, p) => {   // how strong a pulse is at time t, and -1 once it is over
+    const up = p.in ?? 80, hold = p.hold ?? 0, down = p.out ?? 400, one = up + hold + down + (p.gap ?? 0);
+    const i = Math.floor(t / one), u = t - i * one;
+    if (i >= (p.n ?? 1)) return -1;
+    return u < up ? u / up : u < up + hold ? 1 : u < up + hold + down ? (1 - (u - up - hold) / down) ** 2 : 0;
+  };
+  const bounce = x => { const n = 7.5625, d = 2.75; return x < 1 / d ? n * x * x : x < 2 / d ? n * (x -= 1.5 / d) * x + .75 : x < 2.5 / d ? n * (x -= 2.25 / d) * x + .9375 : n * (x -= 2.625 / d) * x + .984375; };
+  const DRAW = {
+    flash({ p }, t, w, h) {
+      const e = env(t, p);
+      if (e < 0) return false;
+      g.fillStyle = col(p.c, e * (p.a ?? 1));
+      g.fillRect(0, 0, w, h);
+      return true;
+    },
+    vig({ p }, t, w, h) {   // colour that comes in from the edges
+      const e = env(t, p);
+      if (e < 0) return false;
+      const R = Math.hypot(w, h) / 2, gr = g.createRadialGradient(w / 2, h / 2, R * (p.size ?? .45), w / 2, h / 2, R);
+      gr.addColorStop(0, col(p.c, 0));
+      gr.addColorStop(1, col(p.c, e * (p.a ?? 1)));
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+      return true;
+    },
+    ring({ p }, t, w, h) {
+      const dur = p.dur ?? 900, gap = p.gap ?? 150;
+      let alive = false;
+      for (let i = 0; i < (p.n ?? 1); i++) {
+        const q = (t - i * gap) / dur;
+        if (q >= 1) continue;
+        alive = true;
+        if (q < 0) continue;
+        const k = p.inward ? 1 - q : q;
+        g.strokeStyle = col(p.c, (p.inward ? q : 1 - q) * (p.a ?? .9));
+        g.lineWidth = Math.max(1, (p.wd ?? .012) * w * (1 - q * .6));
+        g.beginPath();
+        g.arc((p.x ?? .5) * w, (p.y ?? .5) * h, (p.to ?? .6) * w * (1 - (1 - k) ** 3), 0, 7);
+        g.stroke();
+      }
+      return alive;
+    },
+    spray(q, t, w, h) {   // things that fly: sparks, coins, confetti, drops
+      const p = q.p, life = p.life ?? 1400, size = (p.size ?? .006) * w;
+      q.bits ||= Array.from({ length: Math.min(p.n ?? 60, 160) }, () => {
+        const a = ((p.dir ?? -90) + rnd(-.5, .5) * (p.spread ?? 360)) * Math.PI / 180, v = (p.speed ?? .5) * rnd(.35, 1);
+        const from = p.from || 'center';
+        return {
+          x: from === 'center' ? .5 : from === 'point' ? p.x ?? .5 : Math.random(),
+          y: from === 'center' ? .5 * h / w : from === 'point' ? (p.y ?? .5) * h / w : from === 'top' ? -.02 : h / w + .02,
+          vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: rnd(.5, 1.2), wait: Math.random() * (p.over ?? 0),
+          life: life * rnd(.6, 1), c: p.c[Math.floor(Math.random() * p.c.length)], rot: rnd(0, 6.3), vr: rnd(-9, 9)
+        };
+      });
+      let alive = false;
+      g.globalCompositeOperation = p.add === false ? 'source-over' : 'lighter';
+      for (const b of q.bits) {
+        const age = t - b.wait;
+        if (age >= b.life) continue;
+        alive = true;
+        if (age < 0) continue;
+        const a = age / 1000, x = (b.x + b.vx * a) * w, y = (b.y + b.vy * a + .5 * (p.g ?? .6) * a * a) * w, r = size * b.s;
+        g.fillStyle = col(b.c, Math.min(1, (b.life - age) / (b.life * .4)));
+        g.beginPath();
+        if (p.shape === 'coin') g.ellipse(x, y, Math.max(.6, r * Math.abs(Math.cos(b.rot + a * b.vr))), r, 0, 0, 7);
+        else if (p.shape === 'shard') { g.save(); g.translate(x, y); g.rotate(b.rot + a * b.vr); g.rect(-r, -r * .45, r * 2, r * .9); g.restore(); }
+        else g.arc(x, y, r, 0, 7);
+        g.fill();
+      }
+      return alive;
+    },
+    banner({ p }, t, w, h) {   // words across the middle
+      const dur = p.dur ?? 2800, e = env(t, { in: 350, hold: dur - 950, out: 600 });
+      if (e < 0) return false;
+      const sh = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .6);
+      sh.addColorStop(0, `rgba(0,0,0,${.72 * e})`); sh.addColorStop(1, `rgba(0,0,0,${.15 * e})`);
+      g.fillStyle = sh; g.fillRect(0, 0, w, h);
+      const grow = .88 + .12 * (1 - (1 - Math.min(1, t / 700)) ** 3), he = /[\u0590-\u05FF]/.test(p.text);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      let px = w * .07 * grow;
+      g.font = `600 ${px}px ${he ? '"Frank Ruhl"' : 'Cinzel'},serif`;
+      try { g.letterSpacing = he ? '0px' : `${px * .08}px`; } catch {}
+      const wide = g.measureText(p.text).width;
+      if (wide > w * .86) { px *= w * .86 / wide; g.font = `600 ${px}px ${he ? '"Frank Ruhl"' : 'Cinzel'},serif`; try { g.letterSpacing = he ? '0px' : `${px * .08}px`; } catch {} }
+      g.shadowColor = col(p.c || '#f1e6cf', .55 * e); g.shadowBlur = w * .03;
+      g.fillStyle = col(p.c || '#f1e6cf', e);
+      const y = h / 2 - (p.sub ? w * .02 : 0);
+      g.fillText(p.text, w / 2, y);
+      g.shadowBlur = 0;
+      try { g.letterSpacing = '0px'; } catch {}
+      const rule = g.createLinearGradient(w * .4, 0, w * .6, 0);
+      rule.addColorStop(0, 'rgba(201,164,92,0)'); rule.addColorStop(.5, `rgba(201,164,92,${e})`); rule.addColorStop(1, 'rgba(201,164,92,0)');
+      g.fillStyle = rule; g.fillRect(w * .4, y + px * .72, w * .2, Math.max(1, w / 1200));
+      if (p.sub) { g.font = `italic ${w * .026}px "EB Garamond","Frank Ruhl",serif`; g.fillStyle = `rgba(220,207,182,${e})`; g.fillText(p.sub, w / 2, y + px * .72 + w * .034); }
+      return true;
+    },
+    shake({ p }, t, w) {
+      const dur = p.dur ?? 600;
+      if (t >= dur) return false;
+      const a = (p.amp ?? .01) * w * (1 - t / dur), f = (p.hz ?? 26) * t / 1000 * 6.283;
+      sx += a * Math.sin(f); sy += a * .7 * Math.cos(f * 1.31);
+      return true;
+    }
+  };
+  function drawDie(now, w, h) {
+    const d = die, m = d.m, t = now - d.t0;
+    if (t > 5400) { die = null; return; }
+    const landed = t >= LAND, q = Math.min(1, t / LAND), r = w * .062, cx = w / 2, cy = h * .26;
+    const y = cy - (1 - bounce(q)) * (cy + r * 2);
+    const ink = !landed ? '#f1e6cf' : m.crit ? '#f6d98a' : m.fumble ? '#e8735a' : '#f1e6cf';
+    const edge = !landed ? '#c9a45c' : m.crit ? '#f3d58c' : m.fumble ? '#dc664b' : '#c9a45c';
+    const turn = (1 - q) ** 2 * 12 * d.turn + (landed && m.fumble ? .22 * Math.min(1, (t - LAND) / 200) : 0);
+    const R = r * (landed ? 1 + .25 * Math.exp(-(t - LAND) / 110) : 1);
+    const shown = String(landed ? m.total : (d.vals[Math.floor(t / 70)] ??= 1 + Math.floor(Math.random() * Math.max(m.sides || m.max, 2))));
+    g.globalAlpha = Math.min(1, t / 120) * (t > 5000 ? 1 - (t - 5000) / 400 : 1);
+    const sh = g.createRadialGradient(cx, y, 0, cx, y, r * 2.8);   // so the die reads on a bright picture
+    sh.addColorStop(0, 'rgba(0,0,0,.6)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sh; g.fillRect(cx - r * 2.8, y - r * 2.8, r * 5.6, r * 5.6);
+    g.save();
+    g.translate(cx, y); g.rotate(turn);
+    const face = g.createLinearGradient(-R, -R, R, R);
+    face.addColorStop(0, '#5a3a22'); face.addColorStop(1, '#1b110a');
+    g.beginPath();
+    d.shape.out.forEach(([x, y2], i) => i ? g.lineTo(x * R, y2 * R) : g.moveTo(x * R, y2 * R));
+    g.closePath();
+    g.fillStyle = face; g.fill();
+    g.lineJoin = 'round'; g.lineWidth = R * .07; g.strokeStyle = edge; g.stroke();
+    g.lineWidth = R * .03; g.strokeStyle = col(edge, .4);
+    g.beginPath();
+    for (const [a, b, c, e] of d.shape.seg) { g.moveTo(a * R, b * R); g.lineTo(c * R, e * R); }
+    g.stroke();
+    g.font = `700 ${R * (shown.length > 2 ? .62 : .86)}px Cinzel,serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = R * .13; g.strokeStyle = 'rgba(24,14,7,.92)'; g.strokeText(shown, 0, R * .04);
+    if (landed && m.crit) { g.shadowColor = 'rgba(236,196,111,.8)'; g.shadowBlur = R * .5; }
+    g.fillStyle = ink; g.fillText(shown, 0, R * .04);
+    g.restore();
+    if (landed && m.label) {
+      g.globalAlpha *= Math.min(1, (t - LAND) / 300);
+      g.font = `italic ${w * .021}px "EB Garamond","Frank Ruhl",serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = '#000'; g.shadowBlur = w * .006;
+      g.fillStyle = '#dccfb6'; g.fillText(m.label, cx, cy + r * 1.85);
+      g.shadowBlur = 0;
+    }
+    g.globalAlpha = 1;
+  }
+  function frame() {
+    raf = 0;
+    const w = cv.clientWidth, h = cv.clientHeight, now = performance.now();
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } else g.clearRect(0, 0, w, h);
+    sx = sy = 0;
+    parts = parts.filter(q => {
+      const t = now - q.t0;
+      if (t < 0) return true;
+      g.save();
+      const on = DRAW[q.p.k](q, t, w, h);
+      g.restore();
+      return on;
+    });
+    if (die) drawDie(now, w, h);
+    if (shaken) shaken.style.transform = sx || sy ? `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(1.03)` : '';
+    if (parts.length || die) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { raf ||= requestAnimationFrame(frame); };
+  return {
+    play(list) {
+      const now = performance.now();
+      for (const p of list || []) if (DRAW[p.k]) parts.push({ p, t0: now + (p.at || 0) });
+      parts = parts.slice(-40);
+      kick();
+    },
+    roll(m) { die = { m, t0: performance.now(), shape: dieShape(m.sides), turn: Math.random() < .5 ? -1 : 1, vals: [] }; kick(); }
+  };
+}
 
 /* ═════════════════════ DISPLAY ═════════════════════ */
 /* ── picture colours ──
@@ -856,7 +1355,7 @@ function runDisplay() {
     <canvas id="atmo"></canvas>
     <div id="turns"></div>
     <div id="titleCard"><div class="in"><h1></h1><div class="rule"></div><p></p></div></div>
-    <div id="rollPop"><div class="n"></div><div class="l"></div></div>
+    <canvas id="fx"></canvas>
     <div id="hint">Click anywhere for fullscreen</div>`;
   const hint = $('hint');
   let liveId = null, media = null, fit = 'contain', cur = null, showing = 0;
@@ -1075,19 +1574,7 @@ function runDisplay() {
     t.append(el('span', 'rd', `Round ${m.round}`));
     m.list.slice(0, 9).forEach((n, i) => t.append(el('span', i === 0 ? 'cur' : '', n)));
   }
-  let rollT, spinT;
-  function showRoll(m) {
-    const r = $('rollPop'), n = r.querySelector('.n');
-    r.querySelector('.l').textContent = m.label;
-    r.className = 'on';
-    clearInterval(spinT); clearTimeout(rollT);
-    let i = 0;
-    spinT = setInterval(() => {
-      if (++i > 11) { clearInterval(spinT); n.textContent = m.total; r.className = 'on' + (m.crit ? ' crit' : m.fumble ? ' fumble' : ''); return; }
-      n.textContent = Math.floor(Math.random() * Math.max(m.max, 2)) + 1;
-    }, 55);
-    rollT = setTimeout(() => r.classList.remove('on'), 5000);
-  }
+  const fx = fxEngine($('fx'), document.body);
 
   ch.onmessage = ({ data: m }) => {
     if (m.type === 'show') show(m.scene, m.opts);
@@ -1101,7 +1588,8 @@ function runDisplay() {
     else if (m.type === 'grade') setGrade(m.kind);
     else if (m.type === 'title') setTitle(m);
     else if (m.type === 'turns') setTurns(m);
-    else if (m.type === 'roll') showRoll(m);
+    else if (m.type === 'roll') fx.roll(m);
+    else if (m.type === 'fx') fx.play(m.parts);
     else if (m.type === 'ping') ch.postMessage({ type: 'pong', liveId });
   };
   ch.postMessage({ type: 'hello' });
@@ -1763,7 +2251,7 @@ async function runControl() {
     if (!e) e = 'd20';
     const terms = e.match(/[+-]?[^+-]+/g);
     if (!terms || terms.join('') !== e) return null;
-    let total = 0, max = 0;
+    let total = 0, max = 0, big = 0;
     const det = [], d20s = [];
     for (const t of terms) {
       const sign = t[0] === '-' ? -1 : 1, body = t.replace(/^[+-]/, '');
@@ -1775,6 +2263,7 @@ async function runControl() {
         if (op === 'dl') { op = 'kh'; k = n - k; }
         if (op === 'dh') { op = 'kl'; k = n - k; }
         if (mode && sides === 20 && n === 1 && !op) { n = 2; op = mode === 'adv' ? 'kh' : 'kl'; k = 1; mode = null; }
+        big = Math.max(big, sides);
         const rolls = Array.from({ length: n }, () => ({ v: rollDie(sides), keep: true }));
         if (op) [...rolls].sort((a, b) => op === 'kh' ? b.v - a.v : a.v - b.v).forEach((r, j) => r.keep = j < k);
         const sum = rolls.filter(r => r.keep).reduce((a, r) => a + r.v, 0);
@@ -1789,7 +2278,7 @@ async function runControl() {
       } else return null;
     }
     const nat = d20s.length === 1 ? d20s[0] : null;
-    return { total, max, detail: det.join(' '), crit: nat === 20, fumble: nat === 1 };
+    return { total, max, detail: det.join(' '), crit: nat === 20, fumble: nat === 1, sides: d20s.length ? 20 : big };
   }
   const R = JSON.parse(localStorage.getItem('dm-rolls') || '[]');
   function doRoll(expr, label) {
@@ -1805,8 +2294,15 @@ async function runControl() {
     R.length = Math.min(R.length, 60);
     localStorage.setItem('dm-rolls', JSON.stringify(R));
     renderRolls(true);
-    if (S.diceShow) tvSend({ t: 'roll', label: entry.label, total: r.total, max: r.max, crit: r.crit, fumble: r.fumble });
-    if (S.diceShow) ch.postMessage({ type: 'roll', label: entry.label, total: r.total, max: r.max, crit: r.crit, fumble: r.fumble });
+    if (S.diceShow) {
+      const m = { label: entry.label, total: r.total, max: r.max, crit: r.crit, fumble: r.fumble, sides: r.sides };
+      tvSend({ t: 'roll', ...m });
+      ch.postMessage({ type: 'roll', ...m });
+      previewFx.roll(m);
+      // what a natural 20 or a natural 1 adds, timed for when the die lands
+      if (r.crit) playFx([{ k: 'ring', c: '#f6d98a', to: .3, dur: 900, wd: .008, y: .26, at: LAND }, { k: 'spray', from: 'point', y: .26, n: 70, c: ['#f6d98a', '#fff2c4'], speed: .35, g: .25, size: .004, life: 1300, at: LAND }, { k: 'flash', c: '#f6d98a', a: .25, in: 40, out: 500, at: LAND }]);
+      if (r.fumble) playFx([{ k: 'shake', amp: .008, dur: 450, at: LAND }, { k: 'vig', c: '#7a0a05', a: .7, in: 60, out: 900, size: .4, at: LAND }]);
+    }
     return r;
   }
   function renderRolls(fresh) {
@@ -1837,6 +2333,7 @@ async function runControl() {
   function commitCombat() {
     saveC();
     renderCombat();
+    renderParty();
     sendTurns();
     renderNote();
   }
@@ -1881,7 +2378,7 @@ async function runControl() {
     const list = sorted();
     const cur = list.find(c => c.id === C.turnId);
     $('cbRound').firstChild.textContent = `Round ${C.round}`;
-    $('cbTurn').textContent = cur ? `${cur.name}'s turn` : (list.length ? 'Press Next turn to start' : '');
+    $('cbTurn').textContent = cur ? `${cur.name}'s turn${cur.by ? ` · ${cur.by}` : ''}` : (list.length ? 'Press Next turn to start' : '');
     if (!list.length) return box.append(el('div', 'empty-sm', 'No one in the fight yet. Add the party and the monsters below.'));
     for (const c of list) {
       const row = el('div', 'cb' + (c.id === C.turnId ? ' cur' : '') + (c.enemy ? ' enemy' : '') + (isDead(c) ? ' dead' : '') + (c.hidden ? ' hid' : ''));
@@ -1895,6 +2392,7 @@ async function runControl() {
       nm.title = 'Click to rename';
       nm.onclick = () => inlineEdit(nm, c.name, v => { if (v) c.name = v; commitCombat(); }, '100%');
       l1.append(nm);
+      if (c.by) l1.append(el('span', 'by', c.by));
       if (c.maxHp != null) {
         const hp = el('span', 'hp', `${c.hp} / ${c.maxHp}`);
         hp.title = 'Click: type -7 for damage, +5 to heal, or a number to set';
@@ -1969,6 +2467,136 @@ async function runControl() {
     commitCombat();
   }
 
+  /* ── moments: things the DM sets off for the table ── */
+  const previewFx = fxEngine($('previewFx'), $('previewInner'));
+  function playFx(parts) {
+    tvSend({ t: 'fx', parts });
+    ch.postMessage({ type: 'fx', parts });
+    previewFx.play(parts);
+  }
+  const words = (text, c, sub) => ({ k: 'banner', text, c, sub });
+  const CONFETTI = { k: 'spray', from: 'top', n: 140, c: ['#f6d776', '#d9534f', '#5bc0de', '#7dbb6f', '#f1e6cf'], dir: 90, spread: 40, speed: .3, g: .35, size: .009, life: 3200, over: 1200, shape: 'shard', add: false };
+  const MOMENTS = {
+    Lightning: [{ k: 'flash', c: '#e8f0ff', a: .95, in: 30, out: 140, n: 2, gap: 90 }, { k: 'flash', c: '#e8f0ff', a: .6, in: 30, out: 500, at: 420 }, { k: 'shake', amp: .004, dur: 500, at: 420 }],
+    Earthquake: [{ k: 'shake', amp: .014, dur: 2400, hz: 19 }, { k: 'spray', from: 'top', n: 60, c: ['#8a7a66', '#5c5146'], dir: 90, spread: 20, speed: .25, g: .9, size: .004, life: 1800, over: 1500, add: false }],
+    Explosion: [{ k: 'flash', c: '#fff1c9', a: 1, in: 40, out: 500 }, { k: 'flash', c: '#ff7a1a', a: .55, in: 80, hold: 100, out: 900, at: 60 }, { k: 'ring', c: '#ffd9a0', to: .75, dur: 700, wd: .03 }, { k: 'spray', n: 110, c: ['#ffd27a', '#ff8a2a', '#ff5a1a'], speed: .75, g: .35, size: .006, life: 1500 }, { k: 'shake', amp: .02, dur: 900 }],
+    Fire: [{ k: 'vig', c: '#ff5a10', a: .7, in: 300, hold: 1400, out: 900, size: .35 }, { k: 'spray', from: 'bottom', n: 120, c: ['#ffb347', '#ff6a1a', '#ffe08a'], dir: -90, spread: 30, speed: .4, g: -.15, size: .006, life: 1900, over: 1600 }],
+    Hit: [{ k: 'flash', c: '#c21f12', a: .6, in: 30, out: 380 }, { k: 'shake', amp: .012, dur: 350 }, { k: 'vig', c: '#7a0a05', a: .8, in: 40, out: 700, size: .4 }],
+    Blood: [{ k: 'vig', c: '#6e0606', a: .9, in: 200, hold: 1200, out: 1400, size: .3 }, { k: 'spray', from: 'top', n: 40, c: ['#8e0b0b', '#5e0505'], dir: 90, spread: 8, speed: .18, g: .5, size: .007, life: 2400, over: 900, add: false }],
+    Healing: [{ k: 'vig', c: '#7de39a', a: .55, in: 400, hold: 900, out: 1200, size: .3 }, { k: 'spray', from: 'bottom', n: 70, c: ['#b9ffc8', '#f5ffb0'], dir: -90, spread: 14, speed: .22, g: -.05, size: .004, life: 2600, over: 1500 }, { k: 'ring', c: '#c8ffd2', to: .5, dur: 1600, wd: .006 }],
+    Arcane: [{ k: 'ring', c: '#b48cff', n: 3, gap: 220, to: .6, dur: 1100, wd: .01 }, { k: 'flash', c: '#7a4bff', a: .35, in: 150, out: 900 }, { k: 'spray', n: 90, c: ['#d9c2ff', '#8f6bff', '#ffffff'], speed: .35, g: 0, size: .004, life: 1800 }],
+    'Holy light': [{ k: 'flash', c: '#fff6d8', a: .85, in: 500, hold: 500, out: 1500 }, { k: 'spray', from: 'top', n: 60, c: ['#fff3c0', '#ffffff'], dir: 90, spread: 10, speed: .12, g: .02, size: .004, life: 3000, over: 1500 }, { k: 'ring', c: '#ffe9a8', to: .8, dur: 1800, wd: .008, at: 300 }],
+    Darkness: [{ k: 'flash', c: '#000000', a: 1, in: 900, hold: 2200, out: 1500 }],
+    Poison: [{ k: 'vig', c: '#4f9e1f', a: .75, in: 500, hold: 500, out: 900, n: 2, gap: 100, size: .25 }, { k: 'spray', from: 'bottom', n: 40, c: ['#9be04a', '#5fae22'], dir: -90, spread: 25, speed: .12, g: -.03, size: .007, life: 2800, over: 1800, add: false }],
+    Frost: [{ k: 'vig', c: '#bfe6ff', a: .8, in: 500, hold: 1500, out: 1500, size: .3 }, { k: 'flash', c: '#dff3ff', a: .3, in: 200, out: 800 }, { k: 'spray', from: 'top', n: 90, c: ['#ffffff', '#d6efff'], dir: 90, spread: 30, speed: .15, g: .05, size: .004, life: 3000, over: 1500 }],
+    Heartbeat: [0, 1, 2, 3].map(i => ({ k: 'vig', c: '#5a0000', a: .85, in: 90, out: 260, n: 2, gap: 60, size: .3, at: i * 1000 })),
+    Portal: [{ k: 'ring', c: '#5ad1ff', n: 5, gap: 260, to: .55, dur: 1300, wd: .012, inward: true }, { k: 'flash', c: '#bff0ff', a: .8, in: 200, out: 700, at: 1500 }, { k: 'spray', n: 80, c: ['#bff0ff', '#5ad1ff'], speed: .5, g: 0, size: .004, life: 1400, at: 1500 }],
+    Treasure: [{ k: 'spray', from: 'top', n: 90, c: ['#f6d776', '#e0b24a', '#fff2b0'], dir: 90, spread: 16, speed: .3, g: .9, size: .011, life: 2600, over: 1600, shape: 'coin', add: false }, { k: 'vig', c: '#f2c14e', a: .4, in: 300, hold: 1500, out: 900, size: .4 }],
+    Celebrate: [CONFETTI],
+    Initiative: [words('Roll for initiative', '#f1e6cf'), { k: 'shake', amp: .006, dur: 500 }, { k: 'flash', c: '#c21f12', a: .3, in: 40, out: 600 }],
+    'Critical hit': [words('Critical hit', '#f6d98a'), { k: 'flash', c: '#f6d98a', a: .5, in: 40, out: 500 }, { k: 'ring', c: '#f6d98a', to: .7, dur: 900, wd: .01 }],
+    'Level up': [words('Level up', '#f6d98a', 'You have grown stronger'), { k: 'ring', c: '#f6d98a', n: 2, gap: 300, to: .7, dur: 1400, wd: .008 }, { ...CONFETTI, at: 300 }],
+    Victory: [words('Victory', '#f6d98a'), { ...CONFETTI, at: 200 }],
+    Defeat: [{ k: 'vig', c: '#3a0000', a: .95, in: 800, hold: 2200, out: 1500, size: .15 }, { ...words('Defeat', '#e8735a'), dur: 3800, at: 300 }],
+    'Long rest': [{ k: 'flash', c: '#000000', a: .9, in: 1200, hold: 1800, out: 1600 }, { ...words('A long rest', '#f1e6cf', 'Morning comes'), dur: 3200, at: 900 }]
+  };
+  for (const name in MOMENTS) {
+    const b = el('button', '', name);
+    b.title = `Show “${name}” on the screen`;
+    b.onclick = () => playFx(MOMENTS[name]);
+    $('fxBtns').append(b);
+  }
+  const say = () => { const t = $('fxText').value.trim(); if (t) playFx([words(t, '#f1e6cf')]); };
+  $('fxSay').onclick = say;
+  $('fxText').onkeydown = e => { if (e.key === 'Enter') say(); e.stopPropagation(); };
+
+  /* ── the campaign's characters ──
+     They stay from session to session. Joining a fight copies a character into the turn order with a rolled
+     initiative; the fight's hit points are the fight's own, so healing up afterwards needs no bookkeeping here. */
+  const P = ls('dm-party', { name: '', list: [] });
+  const saveP = () => save('dm-party', P);
+  const PA = { name: 'paName', by: 'paBy', what: 'paWhat', level: 'paLevel', ac: 'paAc', hp: 'paHp', init: 'paInit', pp: 'paPp', note: 'paNote' };
+  const PA_NUM = ['level', 'ac', 'hp', 'pp'];
+  let paEdit = null;
+  const initBonus = c => parseInt(String(c.init ?? '').replace(/\s/g, ''), 10) || 0;
+  const inFight = c => C.list.some(x => x.partyId === c.id);
+  function toFight(who) {
+    let n = 0;
+    for (const c of who) {
+      if (inFight(c)) continue;
+      const hp = c.hp ?? null;
+      C.list.push({ id: crypto.randomUUID(), added: Date.now() + n++, partyId: c.id, name: c.name, by: c.by || '', init: rollDie(20) + initBonus(c), hp, maxHp: hp, ac: c.ac ?? null, enemy: false, hidden: false, conditions: [] });
+    }
+    if (n) commitCombat();
+    renderParty();
+  }
+  function paFill(c) {
+    for (const [k, id] of Object.entries(PA)) $(id).value = c?.[k] ?? '';
+    $('paNpc').checked = !!c?.npc;
+    paEdit = c?.id || null;
+    $('paAdd').textContent = paEdit ? 'Save' : 'Add';
+    $('paCancel').hidden = !paEdit;
+  }
+  function paSave() {
+    const c = { npc: $('paNpc').checked };
+    for (const [k, id] of Object.entries(PA)) {
+      const v = $(id).value.trim();
+      c[k] = PA_NUM.includes(k) ? (v === '' || isNaN(+v) ? null : +v) : v;
+    }
+    if (!c.name) return $('paName').focus();
+    const old = P.list.find(x => x.id === paEdit);
+    if (old) {
+      Object.assign(old, c);
+      const there = C.list.filter(x => x.partyId === old.id);   // the same character in a running fight keeps its turn
+      there.forEach(x => { x.name = c.name; x.by = c.by; });
+      if (there.length) commitCombat();
+    } else P.list.push({ id: crypto.randomUUID(), added: Date.now(), ...c });
+    saveP();
+    paFill(null);
+    renderParty();
+    if (!old) $('paName').focus();
+  }
+  function renderParty() {
+    const box = $('paList');
+    box.innerHTML = '';
+    document.title = P.name ? `${P.name} · DM Screen` : 'DM Screen';
+    $('paFight').disabled = !P.list.length || P.list.every(inFight);
+    if (!P.list.length) return box.append(el('div', 'empty-sm', 'No characters yet. Add each one below with who plays it; they stay for the whole campaign.'));
+    for (const c of [...P.list].sort((a, b) => !!a.npc - !!b.npc || a.added - b.added)) {
+      const row = el('div', 'pc' + (c.npc ? ' npc' : '')), l1 = el('div', 'l1');
+      l1.append(el('span', 'nm', c.name));
+      if (c.by) l1.append(el('span', 'by', c.npc ? c.by : `played by ${c.by}`));
+      else if (c.npc) l1.append(el('span', 'by', 'ally'));
+      row.append(l1);
+      const what = [c.level != null && `Level ${c.level}`, c.what].filter(Boolean).join(' · ');
+      const stats = [c.ac != null && `AC ${c.ac}`, c.hp != null && `HP ${c.hp}`, c.init && `Init ${initBonus(c) < 0 ? '' : '+'}${initBonus(c)}`, c.pp != null && `Passive ${c.pp}`].filter(Boolean).join(' · ');
+      if (what) row.append(el('div', 'st', what));
+      if (stats) row.append(el('div', 'st', stats));
+      if (c.note) row.append(el('div', 'note', c.note));
+      const l2 = el('div', 'l2');
+      const fight = el('button', 'mini', inFight(c) ? 'In the fight' : 'To the fight'), edit = el('button', 'mini', 'Edit'), x = el('button', 'mini x', 'Remove');
+      fight.disabled = inFight(c);
+      fight.onclick = () => toFight([c]);
+      edit.onclick = () => { paFill(c); $('paName').focus(); };
+      x.onclick = () => {
+        if (!confirm(`Remove ${c.name} from the campaign?`)) return;
+        P.list = P.list.filter(o => o.id !== c.id);
+        if (paEdit === c.id) paFill(null);
+        saveP();
+        renderParty();
+      };
+      l2.append(fight, el('span', 'spacer'), edit, x);
+      row.append(l2);
+      box.append(row);
+    }
+  }
+  $('paCampaign').value = P.name;
+  $('paCampaign').oninput = () => { P.name = $('paCampaign').value.trim(); saveP(); document.title = P.name ? `${P.name} · DM Screen` : 'DM Screen'; };
+  $('paAdd').onclick = paSave;
+  $('paCancel').onclick = () => paFill(null);
+  $('paFight').onclick = () => { toFight(P.list); setTab('combat'); };
+  $('paForm').onkeydown = e => { if (e.key === 'Enter') paSave(); };
+
   /* ── music (plays in this window) ── */
   const DEFAULT_PL = 'PLQLJF6yalFvY3_kglSklb3rySXroccHzx';
   const M = ls('dm-music', { list: DEFAULT_PL, name: 'D&D playthrough music', volume: 50, shuffle: false, duck: true, src: '' });
@@ -1978,7 +2606,7 @@ async function runControl() {
   let player = null, ids = [], ducked = false, plTimer = null;
 
   function setDuck(v) { ducked = v; applyVol(); }
-  const wantVol = () => M.volume * (ducked && M.duck ? 0.3 : 1);
+  const wantVol = () => window.REMOTE ? 0 : M.volume * (ducked && M.duck ? 0.3 : 1);   // as a remote the phone stays silent
   function applyVol() { player?.setVolume?.(Math.round(wantVol())); ramp(au, wantVol() / 100, 500); }
 
   /* my music: files kept in this browser, so they play without internet */
@@ -2855,7 +3483,7 @@ async function runControl() {
   [...$('timeBtns').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.time));
   sendTitle();
   renderLive(); renderPreview(); renderNote();
-  renderRolls(); renderTracks(); renderCombat();
+  renderRolls(); renderTracks(); renderCombat(); renderParty();
   await load();
   await loadSounds();
   setSource(M.src || (sounds.length || !M.list ? 'files' : 'yt'));
