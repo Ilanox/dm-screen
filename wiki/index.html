@@ -237,6 +237,7 @@ main{padding:26px 26px 90px;transition:margin .22s}
 .map.bare .pin:not(:hover):not(.on) b{display:none}
 .mapTools{display:flex;justify-content:flex-end;gap:5px;padding:6px;background:#23160d;border-bottom:1px solid #6b4a26}   /* above the map, so that no pin is under it */
 .mapTools button{min-height:36px;min-width:36px;padding:4px 10px;background:rgba(28,17,10,.9);border:1px solid #86703f;color:#f3dfb6;font:600 14px var(--ui);border-radius:7px}
+.mapTools .pins{margin-inline-end:auto;background:var(--gold);color:#1d130b;border-color:var(--gold)}
 .map.full{position:fixed;inset:0;z-index:60;border:0;border-radius:0;display:flex;flex-direction:column}
 .map.full .mapView{max-height:none;flex:1;min-height:0}
 .ProseMirror .mapView{overflow:hidden;cursor:default}
@@ -379,7 +380,7 @@ dialog h2{font:600 18px var(--display);color:#f3d391;margin-bottom:12px}
 <main><div id="page" class="wrap"></div></main>
 <div id="note" role="status" hidden></div>
 <div id="peek" hidden></div>
-<dialog id="mapDlg" aria-labelledby="mapHead"><div class="in"><div class="head"><h2 id="mapHead">Pins on the map</h2><button type="button" class="primary" id="mapDone">Done</button></div><div id="mapHere"></div><div id="pinBox"></div></div></dialog>
+<dialog id="mapDlg" aria-labelledby="mapHead"><div class="in"><div class="head"><h2 id="mapHead">Press the map to add a pin</h2><button type="button" class="primary" id="mapDone">Done</button></div><div id="mapHere"></div><div id="pinBox"></div></div></dialog>
 <dialog id="iconDlg" aria-labelledby="iconHead"><div class="in"><h2 id="iconHead">Choose an icon</h2><div class="line"><input type="search" id="iconFind" placeholder="Search: dragon, fire, sword…" aria-label="Search the icons"><button type="button" id="iconAuto">Choose it for me</button><button type="button" id="iconClose">Cancel</button></div><div id="icons"></div></div></dialog>
 <dialog id="linkDlg" aria-labelledby="linkHead"><div class="in">
   <h2 id="linkHead">Link to…</h2>
@@ -617,12 +618,13 @@ function mapOf(a, { still, tap } = {}) {   // still: inside the editor; tap(x, y
     for (const p of pins) {
       const t = p.id && byId(p.id);
       if (p.id && !t && !tap) continue;   // its page is gone
-      const e = t && !tap ? link('#/' + t.id) : el('button'), name = t ? t.title : p.name || 'Deleted page', head = el('i');
+      const e = t && !tap ? link('#/' + t.id) : el('button'), name = t ? t.title : p.id ? 'Deleted page' : p.name || (tap ? 'New pin' : ''), head = el('i');
       if (!t || tap) e.type = 'button';
       e.className = 'pin' + (editor && p.id && !t?.pub ? ' draft' : '') + (p === on ? ' on' : '');
       e.style.left = p.x * 100 + '%'; e.style.top = p.y * 100 + '%';
-      head.append(icon(t ? iconOf(t) : byName(name) || 'g:map-marker'));
-      e.append(head, auto('b', '', name));
+      head.append(icon(t ? iconOf(t) : name && byName(name) || 'g:map-marker'));
+      e.append(head, ...(name ? [auto('b', '', name)] : []));
+      if (!name) e.setAttribute('aria-label', 'Pin');
       if (tap) hold(e, p);
       inn.append(e);
     }
@@ -667,46 +669,71 @@ function mapOf(a, { still, tap } = {}) {   // still: inside the editor; tap(x, y
   if (tap) inn.onclick = e => tap(...spot(e), null);
   return box;
 }
+/* Placing pins. A press puts a pin that stays; saying what it is can be done after, or never. */
 function editPins(a, done) {
-  const dlg = $('mapDlg'), side = $('pinBox');
-  const map = mapOf({ ...a, pins: (a.pins || []).map(p => ({ ...p })) }, { tap: (x, y, pin) => pin ? chosen(pin) : ask({ x, y }, true) }), pins = map.pins;
-  const how = () => { drop(); map.drawPins(); side.replaceChildren(el('p', 'lead', pins.length ? 'Press the map to add a pin. Press a pin to change it, or pull it somewhere else.' : 'Press the map where the first pin should go.')); };
-  let fresh = null;   // a pin that isn't anything yet
-  const drop = () => { if (fresh) { pins.splice(pins.indexOf(fresh), 1); fresh = null; } };
+  const dlg = $('mapDlg'), side = $('pinBox'), before = JSON.stringify(a.pins || []);
+  const map = mapOf({ ...a, pins: (a.pins || []).map(p => ({ ...p })) }, { tap: (x, y, pin) => ask(pin || add(x, y), !pin) }), pins = map.pins;
+  const add = (x, y) => { const p = { x, y, name: '' }; pins.push(p); return p; };
+  const how = () => { map.drawPins(); side.replaceChildren(el('p', 'lead', pins.length ? 'Press the map to add another pin. Press a pin to change it, or pull it somewhere else.' : 'Press the map where the first pin should go.')); };
   function ask(pin, isNew) {
-    drop();
-    if (isNew) { pin.name = 'New pin'; pins.push(fresh = pin); }
-    map.drawPins(pin);
-    const line = el('div', 'line'), box = el('input'), hits = el('div', 'hits');
-    box.type = 'search'; box.dir = 'auto'; box.maxLength = 80; box.placeholder = 'Which page? Or type any name'; box.setAttribute('aria-label', box.placeholder);
-    const set = v => { delete pin.id; delete pin.name; Object.assign(pin, v); fresh = null; how(); };
-    const list = () => {
-      const raw = box.value.trim(), q = norm(raw), options = [];
-      for (const p of sorted(others().filter(p => norm(p.title).includes(q))).sort((x, y) => norm(y.title).startsWith(q) - norm(x.title).startsWith(q)).slice(0, 30)) options.push([iconOf(p), p.title, p.pub ? p.cat : 'draft: players don’t see this pin yet', () => set({ id: p.id })]);
-      if (raw && !byTitle(raw)) options.push(['plus', `Only a name: ${raw}`, 'players see it', () => set({ name: raw })]);
-      hits.replaceChildren(...options.map(([ic, text, small, fn]) => { const b = button('', '', fn); b.append(icon(ic), auto('span', '', text), auto('small', '', small || '')); return b; }));
+    const line = el('div', 'line'), box = el('input'), hits = el('div', 'hits'), says = auto('p', 'lead', ''), was = { id: pin.id, name: pin.name || '' };
+    const set = v => { delete pin.id; delete pin.name; Object.assign(pin, v); };
+    const show = () => {
+      const t = pin.id && byId(pin.id);
+      map.drawPins(pin);
+      says.textContent = pin.id ? !t ? 'Its page was deleted. Choose another one.' : t.pub ? `Goes to “${t.title}”.` : `Goes to “${t.title}”, a draft: players don’t see this pin until you publish that page.` : pin.name ? `Only a name: players see “${pin.name}” on the map.` : 'Choose a page for this pin, or type a name.';
     };
-    box.oninput = list;
-    box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); hits.querySelector('button')?.click(); } };
-    line.append(box, button('Cancel', '', how));
-    side.replaceChildren(line, hits);
-    list();
-    if (matchMedia('(hover:hover)').matches) box.focus();
-  }
-  function chosen(pin) {
-    if (pin === fresh) return;
-    drop();
-    map.drawPins(pin);
-    const t = pin.id && byId(pin.id), line = el('div', 'line');
-    line.append(auto('b', '', t ? t.title : pin.name || 'Deleted page'), el('span', 'state', !pin.id ? 'Only a name' : !t ? 'Its page was deleted' : t.pub ? 'Goes to its page' : 'A draft: players don’t see this pin yet'),
-      button('Change', '', () => ask(pin)), button('Remove', 'danger', () => { pins.splice(pins.indexOf(pin), 1); how(); }));
-    side.replaceChildren(line);
+    const list = () => {
+      const q = norm(box.value), found = sorted(others().filter(p => norm(p.title).includes(q))).sort((x, y) => norm(y.title).startsWith(q) - norm(x.title).startsWith(q)).slice(0, 30);
+      hits.replaceChildren(...found.map(p => { const b = button('', '', () => { set({ id: p.id }); how(); }); b.append(icon(iconOf(p)), auto('span', '', p.title), auto('small', '', p.pub ? p.cat || '' : 'draft: players don’t see this pin yet')); return b; }));
+    };
+    box.type = 'search'; box.dir = 'auto'; box.maxLength = 80; box.placeholder = 'Page or name'; box.setAttribute('aria-label', 'Which page, or any name');
+    box.value = pin.id ? '' : pin.name || '';
+    box.oninput = () => {   // what is typed counts at once, so nothing is lost by pressing Done
+      const raw = box.value.trim(), t = raw && others().find(p => norm(p.title) === norm(raw));
+      set(t ? { id: t.id } : raw || !was.id ? { name: raw } : { id: was.id });
+      show(); list();
+    };
+    box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const first = hits.querySelector('button'); box.value.trim() && !pin.id && first ? first.click() : how(); } };
+    line.append(box, button('OK', 'primary', how), button('Remove', 'danger', () => { pins.splice(pins.indexOf(pin), 1); how(); }));
+    side.replaceChildren(line, says, hits);
+    show(); list();
+    if (isNew && matchMedia('(hover:hover)').matches) box.focus();
   }
   $('mapHere').replaceChildren(map);
   how();
   $('mapDone').onclick = () => dlg.close();
-  dlg.onclose = () => { drop(); $('mapHere').replaceChildren(); side.replaceChildren(); done(pins); };
+  dlg.onclose = () => { $('mapHere').replaceChildren(); side.replaceChildren(); if (JSON.stringify(pins) !== before) done(pins); };
   dlg.showModal();
+}
+const pinWord = a => a.pins?.length ? `Pins (${a.pins.length})` : 'Add pins';
+/* the DM can place pins right on the page, without opening the editor */
+function pinnable(text, p) {
+  if (!editor) return;
+  const nodes = [];
+  walk(p.doc, n => { if (n.type === 'picture' && n.attrs?.pins) nodes.push(n.attrs); });
+  [...text.querySelectorAll('.map')].forEach((m, i) => {
+    const a = nodes[i];
+    if (!a) return;
+    m.querySelector('.mapTools').prepend(button(pinWord(a), 'pins', () => { m.shut?.(); editPins(a, pins => work('Saving the pins…', async () => {
+      const show = p.pub && !changed(p) && confirm('Show these pins to the players too? Pins to drafts stay hidden.');
+      await commit(`${p.id} pins`, d => {
+        const x = mustBe(d, p.id), same = [];
+        walk(x.doc, n => { if (n.type === 'picture' && n.attrs?.pins) same.push(n.attrs); });
+        const at = same[i]?.name === a.name ? same[i] : same.find(b => b.name === a.name);
+        if (!at) throw fail('This map was changed on another device. Reload the page and try again.');
+        x.doc = JSON.parse(JSON.stringify(x.doc));   // the published copy may be the same object
+        const mine = [];
+        walk(x.doc, n => { if (n.type === 'picture' && n.attrs?.pins) mine.push(n.attrs); });
+        mine[same.indexOf(at)].pins = pins;
+        x.rev++; x.at = Date.now();
+        if (show) publish(x);
+      });
+      draw();
+      if (show) await toPublic(`Published. ${LIVE}`);
+      else note(p.pub ? 'The pins are saved. Players see them after you press Publish.' : 'The pins are saved. This page is still a draft, only you see it.');
+    })); }));
+  });
 }
 
 /* a look at the page behind a link: resting on it with the mouse, or holding it on a phone */
@@ -1145,6 +1172,7 @@ function draw() {
     return;
   }
   const cols = el('div', 'cols'), left = el('div'), rail = el('aside', 'rail'), sheet = el('article', 'sheet'), text = body(p.doc);
+  pinnable(text, p);
   if (editor) left.append(actions(p));
   const c = catOf(p), crumbs = [...new Set([c.split('/')[0], c])].map((x, i) => { const a = link(catHref(x), 'crumb'); a.append(...(i ? [] : [icon(catIcon(x))]), auto('span', '', x ? leaf(x) : catName(x))); return a; });
   const heads = [...text.querySelectorAll('h2,h3')].filter(h => h.textContent.trim());
@@ -1178,7 +1206,7 @@ function drawFront(p, page) {
   if (editor) page.append(actions(p));
   const s = el('article', 'sheet hero'), empty = !others().length;
   s.append(auto('h1', '', p?.title || 'Wiki'), orn());
-  if (p) s.append(body(p.doc));
+  if (p) { const text = body(p.doc); pinnable(text, p); s.append(text); }
   else s.append(el('p', '', !empty ? 'Everything about the campaign, in one place.' : editor ? 'Nothing written yet. Press New page to begin.' : 'Nothing has been published yet.'));
   if (empty && editor) { const a = el('div', 'acts'); a.style.justifyContent = 'center'; a.append(button('Bring pages in from another wiki', '', () => go('#/import'))); s.append(a); }
   page.append(s);
@@ -1522,7 +1550,11 @@ async function drawEdit(r, p) {
   title.oninput = () => { grow(); keep(); };
 
   const ed = writing = L.openEditor({
-    element: area, content: p?.doc || EMPTY, linkKind, showPicture: a => figure(a, true),
+    element: area, content: p?.doc || EMPTY, linkKind, showPicture: (a, pick) => {
+      const f = figure(a, true);
+      if (a.pins) f.querySelector('.map').prepend((() => { const t = el('div', 'mapTools'); t.append(button(pinWord(a), 'pins', () => { pick(); place(); })); return t; })());
+      return f;
+    },
     placeholder: r.id === FRONT ? 'Welcome the players: what is this campaign about?' : 'Write here…',
     onLink: () => pickLink(ed), onSave: () => save(false), onPictures: addPictures,
     onChange: () => { keep(); starts.hidden = !ed.isEmpty; }, onMove: () => ready && refresh()
@@ -1563,6 +1595,10 @@ async function drawEdit(r, p) {
   tool('map', 'Map', addMap, null, true);
   tool('table', 'Table', c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), null, true);
 
+  const place = () => {   // the pins of the selected map
+    const at = ed.state.selection.from, node = ed.state.selection.node;
+    if (node?.type.name === 'picture') editPins(node.attrs, pins => { if (ed.isDestroyed) return; ed.commands.setNodeSelection(at); L.changePicture(ed, { pins }); });
+  };
   let shown = null;
   function refresh() {
     if (ed.isDestroyed) return;
@@ -1576,9 +1612,8 @@ async function drawEdit(r, p) {
     ctx.replaceChildren();
     const small = (text, cls, fn) => { const b = button(text, cls, fn); b.onmousedown = e => e.preventDefault(); ctx.append(b); };
     if (pic) {
-      const place = () => editPins(ed.state.selection.node?.attrs || pic, pins => { if (!ed.isDestroyed) L.changePicture(ed, { pins }); });
       ctx.append(el('span', '', pic.pins ? 'Map' : 'Picture'));
-      if (pic.pins) small(pic.pins.length ? `Pins (${pic.pins.length})` : 'Add pins', 'primary', place);
+      if (pic.pins) small(pinWord(pic), 'primary', place);
       else for (const [side, text] of [['left', 'Left'], ['wide', 'Middle'], ['right', 'Right']]) small(text, pic.side === side ? 'on' : '', () => L.changePicture(ed, { side }));
       const cap = el('input');
       cap.placeholder = 'Words under the picture'; cap.value = pic.caption || ''; cap.dir = 'auto';
@@ -1623,7 +1658,7 @@ async function drawEdit(r, p) {
       note('');
       if (at === null) return;
       ed.commands.setNodeSelection(at);
-      editPins(ed.state.selection.node.attrs, pins => { if (!ed.isDestroyed) { ed.commands.setNodeSelection(at); L.changePicture(ed, { pins }); } });
+      place();
     });
     f.click();
   }
