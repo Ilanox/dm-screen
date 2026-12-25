@@ -175,6 +175,25 @@ main{display:grid;grid-template-columns:330px minmax(0,1fr) 380px;min-height:0}
 .inl{padding:1px 6px !important;font-size:13px !important;width:70px !important}
 #cbForm{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
 #cbForm .full{grid-column:1/-1}
+/* who can be put in: it opens upward from the name, over the turn order */
+.foot:has(#cbForm){position:relative}
+#cbFound{position:absolute;z-index:5;left:12px;right:12px;bottom:calc(100% - 8px);overflow:auto;background:#1d130b;border:1px solid var(--gold-dim);border-radius:6px;box-shadow:0 -14px 40px rgba(0,0,0,.65)}
+#cbFound h4{margin:0;padding:10px 12px 5px;font:600 12px system-ui;color:var(--muted)}
+#cbFound p{margin:0;padding:2px 12px 10px;font:italic 15px/1.35 var(--serif);color:var(--muted)}
+#cbFound button{display:flex;width:100%;align-items:baseline;gap:10px;padding:8px 12px;text-align:start;background:none;border:0;border-top:1px solid var(--row);border-radius:0;box-shadow:none;font:500 17px/1.2 var(--serif);color:var(--text)}
+#cbFound button:hover,#cbFound button.on{background:rgba(201,164,92,.16)}
+#cbFound button span{flex:1;min-width:0}
+#cbFound button small{font:12px system-ui;color:var(--muted);white-space:nowrap}
+#cbFrom{font:italic 14px/1.3 var(--serif);color:var(--gold-dim)}
+#cbFrom:empty{display:none}
+#statDlg{width:min(620px,94vw)}
+#statBody{font:16px/1.45 var(--serif);color:#d8cebd;overflow-wrap:anywhere}
+#statBody p{margin:0 0 8px}
+#statBody :is(h3,h4){margin:16px 0 6px;font:600 15px/1.3 var(--display);letter-spacing:.05em;color:var(--gold)}
+#statBody table{border-collapse:collapse;margin:8px 0;max-width:100%}
+#statBody :is(td,th){border:1px solid var(--line);padding:4px 9px;text-align:center}
+#statBody ul,#statBody ol{margin:0 0 8px;padding-inline-start:22px}
+#statBody .small{margin-top:16px;font:12px/1.5 system-ui;color:var(--muted)}
 #cbForm input{padding:7px 9px}
 .cb .by{font:italic 14px var(--serif);color:var(--gold-dim);white-space:nowrap}
 /* the campaign's characters */
@@ -519,15 +538,19 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
       <div class="scroll" id="cbList"></div>
       <div class="foot">
         <div id="cbForm">
-          <input type="text" class="full" id="cbName" placeholder="Name (e.g. Goblin)">
+          <input type="text" class="full" id="cbName" placeholder="Name (e.g. Goblin)" autocomplete="off">
           <input type="text" id="cbInit" placeholder="Init" title="A number, or +3 to roll d20+3. Empty rolls d20.">
           <input type="number" id="cbHp" placeholder="HP">
           <input type="number" id="cbAc" placeholder="AC">
           <input type="number" id="cbQty" placeholder="×1" min="1" max="20" title="How many">
         </div>
+        <div id="cbFound" hidden></div>
+        <input type="hidden" id="cbPick">
+        <div id="cbFrom"></div>
         <div class="row">
           <label class="check"><input type="checkbox" id="cbEnemy" checked> Enemy</label>
           <span class="spacer"></span>
+          <button id="cbBrowse" title="Pick someone from the wiki or the free D&amp;D rules, with their stats">From the wiki</button>
           <button class="primary" id="cbAdd">Add</button>
         </div>
         <div class="row">
@@ -641,6 +664,10 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
 <dialog id="phoneDlg"><div class="dlg">
   <div class="top"><b>Prepare on a phone</b><button class="link" data-close>Close</button></div>
   <div id="phoneBody" class="stack"></div>
+</div></dialog>
+<dialog id="statDlg"><div class="dlg">
+  <div class="top"><b id="statName"></b><button class="link" data-close>Close</button></div>
+  <div id="statBody"></div>
 </div></dialog>
 <div id="prepBar"><span></span></div>
 
@@ -917,7 +944,7 @@ const Prep = (() => {
     }
     return null;
   }
-  const NOT_MIRRORED = '#remoteBtn,#wikiBtn,#phoneDlg,#prepBar,#browse,#muAdd,#muGet,input[type=file]';
+  const NOT_MIRRORED = '#remoteBtn,#wikiBtn,#cbFound,#cbBrowse,#statDlg,[data-local],#phoneDlg,#prepBar,#browse,#muAdd,#muGet,input[type=file]';
   function watchPresses() {   // on the phone
     let now = null;   // the press being handled, with what its confirm and prompt questions were answered
     const ask = { confirm: window.confirm.bind(window), prompt: window.prompt.bind(window) };
@@ -1204,7 +1231,22 @@ const Prep = (() => {
     off.onclick = () => { for (const k of ['dm-prep-key', 'dm-prep-sync', 'dm-prep-hash']) localStorage.removeItem(k); location.reload(); };
     body.append(row, el('div', 'hint', 'Anyone who has the link can change the prep, so send it to the DM only. What is prepared arrives here the next time DM Screen starts, or when it offers “Load it”.'), off);
   }
-  return { start, dialog };
+  /* ── for the fight ── */
+  let wikiTag = '', wikiHere = null;
+  async function wiki() {   // everything the DM wrote, drafts too; null when it can't be reached
+    if (!key) return null;
+    try {
+      const r = await gh('contents/wiki.json', { raw: true, wait: 15000, headers: wikiTag ? { 'If-None-Match': wikiTag } : {} });
+      if (r.ok) { wikiHere = await r.json(); wikiTag = r.headers.get('ETag') || ''; }
+      else if (r.status === 404) wikiHere = { pages: [] };
+    } catch {}
+    return wikiHere;
+  }
+  function tell(id, value) {   // something the phone worked out by itself, for the table to do as well
+    if (ON_PHONE && live.on) setTimeout(() => { if (live.dc?.readyState === 'open') live.dc.send(JSON.stringify({ path: '#' + id, e: 'input', value, seed: 1 })); });
+  }
+
+  return { start, dialog, wiki, tell };
 })();
 if (ON_PHONE) document.body.classList.add('prep');
 
@@ -2558,12 +2600,168 @@ async function runControl() {
         if (C.turnId === c.id) C.turnId = null;
         commitCombat();
       };
-      l2.append(conds, sel, eye, x);
+      l2.append(conds, sel);
+      if (c.from) {
+        const st = el('button', 'mini', 'Stats');
+        st.dataset.local = '';   // opens only on the device where it was pressed
+        st.onclick = () => showStats(c);
+        l2.append(st);
+      }
+      l2.append(eye, x);
       body.append(l2);
       row.append(ini, body);
       box.append(row);
     }
     box.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ── who can be put in the fight, with their stats ──
+     First the DM's own wiki, then the monsters of the free D&D rules (monsters.json). A wiki page counts when numbers
+     can be read from its text ("Armor Class 15", "HP: 7", a table with DEX in it), whatever wiki it came from. */
+  const book = { rules: [], wiki: [], at: 0, busy: null };
+  const CREATURES = /monster|creature|beast|bestiary|enem|villain|npc|people|person|character|מפלצ|אויב|דמוי|אנשים/i;
+  const plainName = s => s.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const bonus = n => (n < 0 ? '-' : '+') + Math.abs(n);
+  function textLines(doc) {
+    const out = [];
+    const inside = n => n.type === 'text' ? n.text : n.type === 'hardBreak' ? '\n' : (n.content || []).map(inside).join(n.type === 'tableCell' || n.type === 'tableHeader' ? ' ' : '');
+    (function walk(n) {
+      if (n.type === 'tableRow') out.push((n.content || []).map(inside).join(' | '));
+      else if (/^(paragraph|heading|codeBlock)$/.test(n.type)) out.push(inside(n));
+      else (n.content || []).forEach(walk);
+    })(doc || {});
+    return out.join('\n').replace(/[−–](?=\d)/g, '-').replace(/\u00a0/g, ' ');
+  }
+  function numbersIn(doc) {
+    const s = textLines(doc), n = re => { const m = s.match(re); return m ? +m[1] : null; };
+    const ac = n(/\b(?:Armou?r Class|AC)\b[\s:|.*]*(\d{1,2})\b(?!\s*\+)/i), hp = n(/\b(?:Hit Points?|HP)\b[\s:|.*]*(\d{1,4})\b(?!\s*\+)/i);
+    let init = n(/\bInitiative\b[\s:|.*]*([+-]\d{1,2})\b/i), dex = null;
+    const row = s.match(/\bSTR\w*\W+DEX\w*\W+CON\w*\W+INT\w*\W+WIS\w*\W+CHA\w*([^]{0,200})/i);   // the six in a row, their numbers after them
+    if (row) dex = [...row[1].matchAll(/(\d{1,2})(?:\s*\(\s*[+-]?\d+\s*\))?/g)][1]?.[1] ?? null;
+    dex ??= n(/\bDEX(?:terity)?\b[\s:|.*]*(\d{1,2})\b/i);
+    if (init == null && dex != null) init = Math.floor((dex - 10) / 2);
+    return { ac, hp, init, cr: s.match(/\b(?:Challenge(?: Rating)?|CR)\b[\s:|.*]*(\d{1,2}(?:\/\d)?)\b/i)?.[1] || '' };
+  }
+  function loadBook() {
+    if (Date.now() - book.at < 30000) return Promise.resolve();
+    return book.busy ||= (async () => {
+      const rules = book.rules.length ? null : fetch('monsters.json').then(r => r.ok ? r.json() : []).catch(() => []);
+      const full = m => ({ name: m.n, key: plainName(m.n), ac: m.ac, hp: m.hp, init: Math.floor((m.a[1] - 10) / 2), cr: m.cr, from: { rules: m.n }, block: m });
+      if (rules) book.rules = (await rules).map(full);
+      refreshFound();   // these are here at once; the wiki takes a moment
+      const w = await Prep.wiki();
+      if (w && w !== book.doc) {
+        book.doc = w;
+        book.wiki = w.pages.filter(p => p.id !== 'home').map(p => {
+          const name = p.title.replace(/^[^:]{2,40}:\s+(?=.)/, ''), mine = numbersIn(p.doc), key = plainName(name);
+          const same = book.rules.find(r => r.key === key), e = { name, key, from: { wiki: p.id }, page: p, own: mine.ac != null || mine.hp != null };
+          if (same && (mine.ac == null || mine.hp == null)) e.from.rules = same.name;   // the page tells the story, the rules have the numbers
+          for (const k of ['ac', 'hp', 'init', 'cr']) e[k] = mine[k] || mine[k] === 0 ? mine[k] : same?.[k] ?? (k === 'cr' ? '' : null);
+          return e;
+        }).filter(e => e.own || e.from.rules || CREATURES.test(e.page.cat || ''));
+      }
+      book.at = Date.now();
+    })().finally(() => { book.busy = null; refreshFound(); });
+  }
+  function exact(name) {   // "Goblins 3" is a goblin too
+    const k = plainName(name).replace(/ \d+$/, ''), tries = [k, k.replace(/ies$/, 'y'), k.replace(/ves$/, 'f'), k.replace(/s$/, ''), k.replace(/es$/, '')];
+    for (const t of k ? tries : []) {
+      const forms = book.rules.filter(e => plainName(e.name.split(',')[0]) === t);   // "Werewolf, Hybrid Form": the one they fight in
+      const e = book.wiki.find(e => e.key === t) || book.rules.find(e => e.key === t) || forms.find(e => /hybrid|vampire form/i.test(e.name)) || forms[0];
+      if (e) return e;
+    }
+    return null;
+  }
+
+  /* What was filled in is remembered, so that it goes away again when the name turns out to be someone else's, and
+     what the DM typed over it stays. A pick from the list stays whatever it is renamed to. */
+  let filled = null;   // { name, ac, hp, init, from, picked }
+  const FIELDS = { cbAc: 'ac', cbHp: 'hp', cbInit: 'init' };
+  const shown = (e, k) => e?.[k] == null ? '' : k === 'init' ? bonus(e[k]) : String(e[k]);
+  function fillIn(e) {   // null takes it back
+    for (const [id, k] of Object.entries(FIELDS)) if ($(id).value === '' || $(id).value === shown(filled, k)) $(id).value = shown(e, k);
+    if (e?.picked) $('cbName').value = e.name;
+    filled = e;
+    const some = e && (e.ac != null || e.hp != null);
+    $('cbFrom').textContent = !e ? '' : !some ? 'Their wiki page has no numbers to read. Type them here.' : e.from.wiki && !e.from.rules ? 'Stats from your wiki' : e.from.wiki ? 'In your wiki; stats from the free D&D rules' : 'Stats from the free D&D rules';
+  }
+  function use(e, picked) {
+    const x = e && { name: e.name, ac: e.ac, hp: e.hp, init: e.init, from: e.from, picked };
+    if (!x && !filled || x && filled && !picked && x.name === filled.name && JSON.stringify(x.from) === JSON.stringify(filled.from)) return;
+    fillIn(x);
+    Prep.tell('cbPick', JSON.stringify(x));
+  }
+  function matchName() {
+    const v = $('cbName').value, e = exact(v);
+    if (e) use(e, false);
+    else if (!filled?.picked || !v.trim()) use(null);
+  }
+  let foundOpen = false, foundAt = -1, foundAll = false;
+  function closeFound() { foundOpen = foundAll = false; $('cbFound').hidden = true; $('cbFound').replaceChildren(); }
+  function refreshFound() { if (document.activeElement === $('cbName') && $('cbName').value) matchName(); if (foundOpen) drawFound(); }
+  function drawFound() {
+    const box = $('cbFound'), q = foundAll ? '' : plainName($('cbName').value), top = box.scrollTop;
+    const rank = e => e.key.startsWith(q) ? 0 : (' ' + e.key).includes(' ' + q) ? 1 : 2;
+    const fits = list => list.filter(e => e.key.includes(q)).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const own = fits(book.wiki), rules = fits(book.rules.filter(r => !book.wiki.some(w => w.key === r.key)));
+    foundAt = -1;
+    box.replaceChildren();
+    const put = (title, list) => {
+      if (!list.length) return;
+      box.append(el('h4', '', title));
+      for (const e of list) {
+        const b = el('button'), name = el('span', '', e.name);
+        b.type = 'button'; name.dir = 'auto';
+        b.append(name, el('small', '', [e.cr && `CR ${e.cr}`, e.ac != null && `AC ${e.ac}`, e.hp != null && `HP ${e.hp}`].filter(Boolean).join(' · ') || 'no numbers'));
+        b.onclick = () => { use(e, true); closeFound(); if (!ON_PHONE) { $('cbQty').focus(); } };
+        box.append(b);
+      }
+    };
+    put('Your wiki', own);
+    if (foundAll && !own.length) box.append(el('h4', '', 'Your wiki'), el('p', '', book.busy ? 'Looking…' : book.doc ? 'No creatures there yet. In the wiki, press New page and start with Monster.' : 'The wiki can’t be reached right now.'));
+    put('Free D&D rules', rules);
+    box.hidden = !box.children.length;
+    box.style.maxHeight = Math.max(150, Math.min(420, $('cbForm').getBoundingClientRect().top - $('tools').getBoundingClientRect().top - 12)) + 'px';   // no taller than the room above it
+    box.scrollTop = top;
+  }
+  function moveFound(by) {
+    const all = [...$('cbFound').querySelectorAll('button')];
+    if (!all.length) return;
+    all[foundAt]?.classList.remove('on');
+    foundAt = (foundAt + by + all.length + (foundAt < 0 && by < 0 ? 1 : 0)) % all.length;
+    all[foundAt].classList.add('on');
+    all[foundAt].scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ── someone's stats, to look at during the fight ── */
+  const TAGS = { heading: 'h4', paragraph: 'p', bulletList: 'ul', orderedList: 'ol', listItem: 'li', table: 'table', tableRow: 'tr', tableCell: 'td', tableHeader: 'th', blockquote: 'blockquote' };
+  function fromWiki(n) {
+    if (n.type === 'text') { const t = (n.marks || []).map(m => m.type); return el(t.includes('bold') ? 'b' : t.includes('italic') ? 'i' : 'span', '', n.text); }
+    if (n.type === 'hardBreak') return el('br');
+    const e = el(TAGS[n.type] || 'div');
+    if (/^table(Cell|Header)$/.test(n.type)) { e.colSpan = n.attrs?.colspan || 1; e.rowSpan = n.attrs?.rowspan || 1; } else e.dir = 'auto';
+    e.append(...(n.content || []).map(fromWiki));
+    return e;
+  }
+  function fromRules(m) {
+    const line = (k, v) => { const p = el('p'); p.append(el('b', '', k + '. '), v); return p; }, tr = (tag, list) => { const r = el('tr'); r.append(...list.map(x => el(tag, '', x))); return r; };
+    const t = el('table');
+    t.append(tr('th', ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA']), tr('td', m.a.map(x => `${x} (${bonus(Math.floor((x - 10) / 2))})`)));
+    const out = [el('p', '', m.k), line('Armor class', m.ac + (m.aw ? ` (${m.aw})` : '')), line('Hit points', `${m.hp} (${m.hd})`), line('Speed', m.sp), t, ...Object.entries(m.m).map(([k, v]) => line(k, v))];
+    for (const [k, title] of [['t', 'Abilities'], ['x', 'Actions'], ['r', 'Reactions'], ['l', 'Legendary actions']]) if (m[k]) out.push(el('h4', '', title), ...m[k].map(([a, b]) => line(a, b)));
+    out.push(el('p', 'small', 'This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.'));
+    return out;
+  }
+  async function showStats(c) {
+    const body = $('statBody');
+    $('statName').textContent = c.name;
+    body.replaceChildren(el('p', '', 'Looking…'));
+    $('statDlg').showModal();
+    await loadBook();
+    const p = c.from.wiki && book.doc?.pages.find(p => p.id === c.from.wiki), r = c.from.rules && book.rules.find(e => e.name === c.from.rules);
+    const parts = [...(p?.doc ? p.doc.content.map(fromWiki) : []), ...(r ? fromRules(r.block) : [])];
+    body.replaceChildren(...(parts.length ? parts : [el('p', '', c.from.wiki && book.doc ? 'Their page isn’t in the wiki any more.' : 'The stats didn’t load. Is the internet working?')]));
+    $('statDlg').scrollTop = 0;
   }
 
   function addCombatants() {
@@ -2580,8 +2778,11 @@ async function runControl() {
       if (/^-?\d+$/.test(initRaw) && !/^[+]/.test(initRaw)) init = +initRaw;
       else init = rollDie(20) + (+(initRaw.replace(/^\+/, '')) || 0);
       const name = qty > 1 || existing ? `${base} ${existing + i + 1}` : base;
-      C.list.push({ id: crypto.randomUUID(), added: Date.now() + i, name, init, hp, maxHp: hp, ac, enemy, hidden: false, conditions: [] });
+      C.list.push({ id: crypto.randomUUID(), added: Date.now() + i, name, init, hp, maxHp: hp, ac, enemy, hidden: false, conditions: [], ...(filled?.from ? { from: filled.from } : {}) });
     }
+    filled = null;
+    $('cbFrom').textContent = '';
+    closeFound();
     ['cbName', 'cbInit', 'cbHp', 'cbAc', 'cbQty'].forEach(id => $(id).value = '');
     $('cbName').focus();
     commitCombat();
@@ -3065,6 +3266,25 @@ async function runControl() {
   $('cbNext').onclick = () => step(1);
   $('cbPrev').onclick = () => step(-1);
   $('cbAdd').onclick = addCombatants;
+  $('cbName').addEventListener('keydown', e => {   // before the Enter that adds
+    if (!foundOpen || !e.isTrusted || window.REMOTE) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveFound(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Escape') closeFound();
+    else if (e.key === 'Enter' && foundAt >= 0) { e.stopImmediatePropagation(); $('cbFound').querySelectorAll('button')[foundAt].click(); }
+  });
+  $('cbName').onfocus = e => { if (e.isTrusted) loadBook(); };
+  $('cbName').oninput = e => {
+    if (!e.isTrusted) return;   // typed on the phone, which looks it up itself and tells
+    foundAll = false;
+    foundOpen = !!$('cbName').value.trim();
+    matchName();
+    foundOpen ? drawFound() : closeFound();
+    loadBook();
+  };
+  $('cbPick').oninput = () => { try { fillIn(JSON.parse($('cbPick').value)); } catch {} };
+  $('cbFound').onmousedown = e => e.preventDefault();   // the name keeps the cursor
+  $('cbBrowse').onclick = () => { if (foundOpen && foundAll) return closeFound(); foundOpen = foundAll = true; loadBook(); drawFound(); $('cbFound').scrollTop = 0; };
+  document.addEventListener('pointerdown', e => { if (foundOpen && !e.target.closest('#cbFound,#cbName,#cbBrowse')) closeFound(); });
   ['cbName', 'cbInit', 'cbHp', 'cbAc', 'cbQty'].forEach(id => $(id).onkeydown = e => { if (e.key === 'Enter') addCombatants(); });
   $('cbShow').checked = C.show;
   $('cbShow').onchange = e => { C.show = e.target.checked; commitCombat(); };

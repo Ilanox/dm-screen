@@ -387,11 +387,16 @@ function icon(name, art = name.startsWith('g:') ? artOf(name.slice(2)) : '') {
   s.append(p);
   return s;
 }
+/* A monster's numbers, written the way DM Screen reads them when it joins a fight. */
+const cells = (type, list) => ({ type: 'tableRow', content: list.map(x => ({ type, content: [{ type: 'paragraph', content: [{ type: 'text', text: x }] }] })) });
+const STATS = [...['Armor Class: 10', 'Hit Points: 10', 'Speed: 30 ft.'].map(x => ({ type: 'paragraph', content: [{ type: 'text', text: x }] })),
+  { type: 'table', content: [cells('tableHeader', ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA']), cells('tableCell', Array(6).fill('10 (+0)'))] }];
 /* What a page can start as. The names are also the categories that are always offered. */
 const KINDS = [
   { cat: 'People', one: 'Person', icon: 'person', is: /people|person|npc|character|party|אנשים|דמוי/i, heads: ['Who they are', 'What they look like', 'What they want', 'Where to find them'] },
   { cat: 'Places', one: 'Place', icon: 'place', is: /place|location|town|city|region|map|מקום|מקומות|עיר/i, heads: ['What it looks like', 'Who lives here', 'What happens here'] },
   { cat: 'Items', one: 'Item', icon: 'item', is: /item|thing|weapon|loot|treasure|magic|חפצ|נשק|אוצר/i, heads: ['What it looks like', 'What it does', 'Who has it now'] },
+  { cat: 'Monsters', one: 'Monster', icon: 'beast', is: /monster|creature|beast|bestiary|enem|מפלצ|אויב/i, heads: ['Stats', 'Abilities', 'Actions', 'What it wants'], fill: { Stats: STATS } },
   { cat: 'Quests', one: 'Quest', icon: 'quest', is: /quest|mission|משימ/i, heads: ['The goal', 'Who gave it', 'What we know', 'Reward'] },
   { cat: 'Sessions', one: 'Session', icon: 'session', is: /session|\bstory|recap|chronicle|מפגש|סיפור/i, heads: ['What happened', 'Who we met', 'What we found', 'Next time'] }
 ];
@@ -1371,7 +1376,7 @@ async function drawEdit(r, p) {
       const b = button('', '', () => {
         v.cat ||= k.cat;
         fillCats();
-        ed.chain().setContent({ type: 'doc', content: k.heads.flatMap(h => [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: h }] }, { type: 'paragraph' }]) }, { emitUpdate: true }).run();
+        ed.chain().setContent({ type: 'doc', content: k.heads.flatMap(h => [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: h }] }, ...(k.fill?.[h] || [{ type: 'paragraph' }])]) }, { emitUpdate: true }).run();
         if (!title.value.trim()) return title.focus();
         ed.view.focus();
         ed.commands.setTextSelection(k.heads[0].length + 3);   // the empty line under the first heading
