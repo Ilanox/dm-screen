@@ -193,6 +193,26 @@ main{display:grid;grid-template-columns:330px minmax(0,1fr) 380px;min-height:0}
 #statBody table{border-collapse:collapse;margin:8px 0;max-width:100%}
 #statBody :is(td,th){border:1px solid var(--line);padding:4px 9px;text-align:center}
 #statBody ul,#statBody ol{margin:0 0 8px;padding-inline-start:22px}
+#statBody button{display:inline;min-height:0;padding:0 5px;margin:0 1px;font:inherit;line-height:1.3;color:#f0cf8c;background:rgba(201,164,92,.12);border:1px solid rgba(201,164,92,.4);border-radius:4px;box-shadow:none;white-space:nowrap}
+#statBody button:hover{background:rgba(201,164,92,.3)}
+#statBody button.hit{margin-inline-end:8px;padding:1px 9px;font:600 13px/1.5 system-ui;color:#1d130b;background:linear-gradient(#e8bf6c,#c0923f);border-color:#e8bf6c}
+#statRoll{position:sticky;bottom:0;margin:0 -24px -24px;padding:12px 24px 16px;background:#20140c;border-top:1px solid var(--gold-dim);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#statOut{flex:1 1 200px;min-width:0;font:500 18px/1.3 var(--serif)}
+#statOut b{font-size:23px;color:var(--gold)}
+#statOut small{display:block;font:12px/1.4 system-ui;color:var(--muted)}
+#statOut.crit b:first-child{color:#8fd07f}
+#statOut.fumble b:first-child{color:#f0a091}
+#statAdv{flex:none}
+#statAdv button{font-size:12px;padding:5px 9px}
+@media (max-width:520px){#statBody td,#statBody th{padding:4px 2px;font-size:14px;white-space:nowrap}#statBody td button{padding:0 2px;margin:0}#statRoll{gap:8px}#statAdv{width:100%}}
+/* fights made at home */
+.fight{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:11px 0;border-top:1px solid var(--row)}
+.fight div{flex:1 1 190px;min-width:0}
+.fight b{display:block;font:500 18px/1.25 var(--serif)}
+.fight small{font:13px/1.4 system-ui;color:var(--muted)}
+#fiSaveRow{display:flex;gap:8px;flex-wrap:wrap}
+#fiSaveRow[hidden]{display:none}
+#fiSaveRow input{flex:1 1 180px}
 #statBody .small{margin-top:16px;font:12px/1.5 system-ui;color:var(--muted)}
 #cbForm input{padding:7px 9px}
 .cb .by{font:italic 14px var(--serif);color:var(--gold-dim);white-space:nowrap}
@@ -545,7 +565,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
           <input type="number" id="cbQty" placeholder="×1" min="1" max="20" title="How many">
         </div>
         <div id="cbFound" hidden></div>
-        <input type="hidden" id="cbPick">
+        <input type="hidden" id="cbPick"><input type="hidden" id="rollIn">
         <div id="cbFrom"></div>
         <div class="row">
           <label class="check"><input type="checkbox" id="cbEnemy" checked> Enemy</label>
@@ -558,6 +578,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
         </div>
         <div class="row">
           <button class="link" id="cbClearEnemies">Remove enemies</button>
+          <button class="link" id="cbFights">Prepared fights</button>
           <span class="spacer"></span>
           <button class="link" id="cbClearAll">Clear all</button>
         </div>
@@ -668,6 +689,14 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
 <dialog id="statDlg"><div class="dlg">
   <div class="top"><b id="statName"></b><button class="link" data-close>Close</button></div>
   <div id="statBody"></div>
+  <div id="statRoll"><div id="statOut">Press an attack, or any dice, to roll it.</div><div class="seg" id="statAdv"><button data-m="dis">Disadvantage</button><button data-m="">Normal</button><button data-m="adv">Advantage</button></div></div>
+</div></dialog>
+<dialog id="fightDlg"><div class="dlg">
+  <div class="top"><b>Prepared fights</b><button class="link" data-close>Close</button></div>
+  <p id="fiHow"></p>
+  <div id="fiSaveRow"><input type="text" id="fiName" placeholder="Name (e.g. Goblin ambush)" maxlength="80" autocomplete="off"><button id="fiSave" class="primary">Save for later</button></div>
+  <div id="fiList"></div>
+  <label class="check"><input type="checkbox" id="fiParty"> Starting a fight adds the party too</label>
 </div></dialog>
 <div id="prepBar"><span></span></div>
 
@@ -690,7 +719,7 @@ const farFile = async url => {   // without the laptop program only sites that a
   throw new Error('That site doesn’t let the phone download it. Save the file to the phone and upload it.');
 };
 const Prep = (() => {
-  const KEYS = ['dm-settings', 'dm-title', 'dm-combat', 'dm-party', 'dm-folders', 'dm-titles', 'dm-music', 'dm-notes'];
+  const KEYS = ['dm-settings', 'dm-title', 'dm-combat', 'dm-party', 'dm-folders', 'dm-titles', 'dm-music', 'dm-notes', 'dm-fights'];
   const STORES = { scenes: 'dm-screen', tracks: 'dm-sounds' };   // store: database
   const MAX = 60e6;   // GitHub takes a file of about this size in one request
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -2443,7 +2472,7 @@ async function runControl() {
     return { total, max, detail: det.join(' '), crit: nat === 20, fumble: nat === 1, sides: d20s.length ? 20 : big };
   }
   const R = JSON.parse(localStorage.getItem('dm-rolls') || '[]');
-  function doRoll(expr, label) {
+  function doRoll(expr, label, quiet) {   // quiet: never on the TV
     const r = evalRoll(expr);
     if (!r) {
       const i = $('diceExpr');
@@ -2452,11 +2481,16 @@ async function runControl() {
       return null;
     }
     const entry = { label: label || expr, ...r, t: Date.now() };
+    showRoll(entry, quiet);
+    return r;
+  }
+  function showRoll(entry, quiet) {
+    const r = entry;
     R.unshift(entry);
     R.length = Math.min(R.length, 60);
     localStorage.setItem('dm-rolls', JSON.stringify(R));
     renderRolls(true);
-    if (S.diceShow) {
+    if (S.diceShow && !quiet) {
       const m = { label: entry.label, total: r.total, max: r.max, crit: r.crit, fumble: r.fumble, sides: r.sides };
       tvSend({ t: 'roll', ...m });
       ch.postMessage({ type: 'roll', ...m });
@@ -2465,7 +2499,6 @@ async function runControl() {
       if (r.crit) playFx([{ k: 'ring', c: '#f6d98a', to: .3, dur: 900, wd: .008, y: .26, at: LAND }, { k: 'spray', from: 'point', y: .26, n: 70, c: ['#f6d98a', '#fff2c4'], speed: .35, g: .25, size: .004, life: 1300, at: LAND }, { k: 'flash', c: '#f6d98a', a: .25, in: 40, out: 500, at: LAND }]);
       if (r.fumble) playFx([{ k: 'shake', amp: .008, dur: 450, at: LAND }, { k: 'vig', c: '#7a0a05', a: .7, in: 60, out: 900, size: .4, at: LAND }]);
     }
-    return r;
   }
   function renderRolls(fresh) {
     const box = $('rolls');
@@ -2752,14 +2785,80 @@ async function runControl() {
     out.push(el('p', 'small', 'This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.'));
     return out;
   }
+  /* Rolling from the text: "+4 to hit" and every "2d6 + 3" can be pressed, whether the text is from the free rules or
+     a wiki page. A line with an attack also gets one button for the attack and its damage together. */
+  let statFor = '', statAdv = '';
+  const statMode = m => { statAdv = m; for (const b of $('statAdv').children) b.classList.toggle('on', b.dataset.m === m); };
+  const DICE = String.raw`\d{0,2}d\d{1,3}(?:\s*[+−–-]\s*\d{1,3})?`, tight = s => s.replace(/\s+/g, '').replace(/[−–]/g, '-');
+  const PRESS = new RegExp(String.raw`([+−–-]\s?\d{1,2})(?= to hit)|\b(${DICE})\b|(?<=\b(?:Str|Dex|Con|Int|Wis|Cha|Acrobatics|Animal Handling|Arcana|Athletics|Deception|History|Insight|Intimidation|Investigation|Medicine|Nature|Perception|Performance|Persuasion|Religion|Sleight of Hand|Stealth|Survival) )([+−–-]\d{1,2})|(?<=^\s*\d{1,2} \()([+−–-]\d{1,2})(?=\)\s*$)`, 'gi');
+  function said(parts, detail, r) {   // what came out, under the stats
+    const out = $('statOut');
+    out.className = r?.crit ? 'crit' : r?.fumble ? 'fumble' : '';
+    out.replaceChildren(...parts.map(x => typeof x === 'number' ? el('b', '', x) : x), el('small', '', detail));
+  }
+  const plainDetail = r => r.detail.replace(/<s>(\d+)<\/s>/g, '$1 dropped');
+  function statRoll(expr, what) {   // never on the TV: the name could belong to an enemy who is still hidden
+    const r = evalRoll(expr);
+    if (!r) return null;
+    const entry = { label: `${statFor}: ${what}`, ...r, t: Date.now() };
+    showRoll(entry, true);
+    Prep.tell('rollIn', JSON.stringify(entry));   // so that the laptop has it in its list too
+    return r;
+  }
+  function attackIn(text) {   // { hit: '+4', hurts: [['1d6+2', 'slashing']] }
+    const hit = text.match(/([+−–-]\s?\d{1,2}) to hit/i), after = hit ? text.slice(hit.index).replace(/^[^]*?\bHit:?\s*(?=\d)/i, '') : text;
+    const one = new RegExp(String.raw`^\s*(?:\d+\s*)?\(?(${DICE})\)?\s+((?:[a-z]+ ){0,2}?)damage`, 'i'), hurts = [];
+    let rest = hit ? after : after.slice(Math.max(0, after.search(new RegExp(String.raw`(?:\d+\s*\()?${DICE}\)?\s+(?:[a-z]+ ){0,2}damage`, 'i'))));
+    for (let m; (m = rest.match(one));) { hurts.push([tight(m[1]), m[2].trim().toLowerCase()]); const more = rest.slice(m[0].length).match(/^,?\s*(?:plus|and)\s+(?=\d)/i); if (!more) break; rest = rest.slice(m[0].length + more[0].length); }
+    return hit || hurts.length ? { hit: hit && tight(hit[1]), hurts } : null;
+  }
+  function attack(name, a) {
+    const h = a.hit ? statRoll('1d20' + a.hit + statAdv, name) : null, parts = h ? [h.total, ' to hit'] : [], detail = h ? [plainDetail(h)] : [];
+    a.hurts.forEach(([dice, kind], i) => {
+      const r = statRoll(h?.crit ? dice.replace(/(\d*)d/, (_, n) => (n || 1) * 2 + 'd') : dice, `${name}, ${kind ? kind + ' ' : ''}damage`);
+      if (!r) return;
+      parts.push(i ? ' + ' : h ? ' · ' : '', Math.max(0, r.total), ` ${kind ? kind + ' ' : ''}damage`);
+      detail.push(plainDetail(r));
+    });
+    said(parts, name + (h?.crit ? ', natural 20: double damage dice' : h?.fumble ? ', natural 1: a miss' : '') + ' · ' + detail.join(' · '), h);
+  }
+  function rollable(root) {
+    for (const p of root.matches?.('p') ? [root] : root.querySelectorAll?.('p,li') || []) {
+      if (p.matches('li') && p.querySelector('p')) continue;
+      const text = p.textContent, a = attackIn(text);
+      if (!a) continue;
+      const name = (p.querySelector('b')?.textContent || text.split(/[.:]/)[0]).replace(/[.:]\s*$/, '').trim().slice(0, 60), b = el('button', 'hit', a.hit ? 'Attack' : 'Damage');
+      b.onclick = () => attack(name, a);
+      p.prepend(b);
+    }
+    const texts = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (!w.currentNode.parentElement?.closest('button,.small')) texts.push(w.currentNode);
+    for (const t of texts) {
+      const out = [];
+      let last = 0;
+      for (const m of t.data.matchAll(PRESS)) {
+        const b = el('button', '', m[0]), flat = !m[2], before = t.data.slice(0, m.index).match(/([A-Z][a-z]+(?: [A-Z]?[a-z]+)*) $/)?.[1];
+        const col = m[4] && t.parentElement.closest('table')?.rows[0]?.cells[t.parentElement.closest('td,th')?.cellIndex]?.textContent.trim();
+        const what = m[1] ? 'to hit' : col || (m[3] && before) || tight(m[0]);
+        b.onclick = () => { const r = statRoll(flat ? '1d20' + tight(m[0]) + statAdv : tight(m[0]), what); if (r) said([r.total, ` ${what}`], plainDetail(r), flat ? r : null); };
+        out.push(t.data.slice(last, m.index), b);
+        last = m.index + m[0].length;
+      }
+      if (out.length) t.replaceWith(...out, t.data.slice(last));
+    }
+  }
+
   async function showStats(c) {
     const body = $('statBody');
     $('statName').textContent = c.name;
     body.replaceChildren(el('p', '', 'Looking…'));
+    statFor = c.name; statMode('');
+    $('statOut').className = ''; $('statOut').textContent = 'Press an attack, or any dice, to roll it.';
     $('statDlg').showModal();
     await loadBook();
     const p = c.from.wiki && book.doc?.pages.find(p => p.id === c.from.wiki), r = c.from.rules && book.rules.find(e => e.name === c.from.rules);
     const parts = [...(p?.doc ? p.doc.content.map(fromWiki) : []), ...(r ? fromRules(r.block) : [])];
+    for (const p of parts) rollable(p);
     body.replaceChildren(...(parts.length ? parts : [el('p', '', c.from.wiki && book.doc ? 'Their page isn’t in the wiki any more.' : 'The stats didn’t load. Is the internet working?')]));
     $('statDlg').scrollTop = 0;
   }
@@ -2774,11 +2873,11 @@ async function runControl() {
     const enemy = $('cbEnemy').checked;
     const existing = C.list.filter(c => c.name.replace(/ \d+$/, '') === base).length;
     for (let i = 0; i < qty; i++) {
-      let init;
-      if (/^-?\d+$/.test(initRaw) && !/^[+]/.test(initRaw)) init = +initRaw;
-      else init = rollDie(20) + (+(initRaw.replace(/^\+/, '')) || 0);
+      let init, bonus = null;   // the bonus stays known, so that a prepared fight can roll again
+      if (/^-?\d+$/.test(initRaw) && !/^[+]/.test(initRaw) && !(filled && initRaw === shown(filled, 'init'))) init = +initRaw;
+      else init = rollDie(20) + (bonus = +(initRaw.replace(/^\+/, '')) || 0);
       const name = qty > 1 || existing ? `${base} ${existing + i + 1}` : base;
-      C.list.push({ id: crypto.randomUUID(), added: Date.now() + i, name, init, hp, maxHp: hp, ac, enemy, hidden: false, conditions: [], ...(filled?.from ? { from: filled.from } : {}) });
+      C.list.push({ id: crypto.randomUUID(), added: Date.now() + i, name, init, bonus, hp, maxHp: hp, ac, enemy, hidden: false, conditions: [], ...(filled?.from ? { from: filled.from } : {}) });
     }
     filled = null;
     $('cbFrom').textContent = '';
@@ -2786,6 +2885,71 @@ async function runControl() {
     ['cbName', 'cbInit', 'cbHp', 'cbAc', 'cbQty'].forEach(id => $(id).value = '');
     $('cbName').focus();
     commitCombat();
+  }
+
+  /* ── fights made at home ──
+     Saving moves everyone who isn't in the party out of the fight, at full health; starting puts them back with a
+     fresh initiative. */
+  const F = ls('dm-fights', { list: [], party: true });
+  const saveF = () => save('dm-fights', F);
+  const foes = () => C.list.filter(c => !c.partyId);
+  const baseName = n => n.replace(/ \d+$/, '');
+  function summary(list) {
+    const n = new Map();
+    for (const c of list) n.set(baseName(c.name), (n.get(baseName(c.name)) || 0) + 1);
+    return [...n].map(([k, v]) => v > 1 ? `${v} × ${k}` : k).join(', ');
+  }
+  function clearFoes() {
+    C.list = C.list.filter(c => c.partyId);
+    if (!C.list.some(c => c.id === C.turnId)) { C.turnId = null; C.round = 1; }
+  }
+  function putIn(f) {
+    f.list.forEach((x, i) => {
+      let name = x.name;
+      for (let n = 2; C.list.some(c => c.name === name); n++) name = `${baseName(x.name)} ${n}`;
+      C.list.push({ ...x, name, id: crypto.randomUUID(), added: Date.now() + i, init: x.bonus == null ? x.init : rollDie(20) + x.bonus, hp: x.maxHp, conditions: [] });
+    });
+  }
+  function saveFight() {
+    const name = $('fiName').value.trim(), who = foes();
+    if (!who.length) return;
+    if (!name) return $('fiName').focus();
+    const old = F.list.find(f => f.name.toLowerCase() === name.toLowerCase());
+    if (old && !confirm(`Replace the prepared fight “${old.name}”?`)) return;
+    const list = [...who].sort((a, b) => a.added - b.added).map(({ name, init, bonus, maxHp, ac, enemy, hidden, from }) => ({ name, init, bonus: bonus ?? null, maxHp, ac, enemy, hidden, ...(from ? { from } : {}) }));
+    if (old) Object.assign(old, { name, list }); else F.list.push({ id: crypto.randomUUID(), name, list });
+    saveF();
+    clearFoes();
+    $('fiName').value = '';
+    commitCombat();
+    renderFights();
+  }
+  function startFight(f, change) {   // change: only to work on it, so without the party
+    if (foes().length) { if (!confirm(`There are still others in the fight: ${summary(foes())}. Take them out first?`)) { if (change) return; } else clearFoes(); }
+    if (!C.list.length) { C.turnId = null; C.round = 1; }
+    putIn(f);
+    if (change) $('fiName').value = f.name;
+    commitCombat();
+    if (!change && F.party) toFight(P.list.filter(c => !inFight(c)));
+    $('fightDlg').close();
+    setTab('combat');
+  }
+  function renderFights() {
+    const n = foes(), box = $('fiList');
+    $('fiHow').textContent = n.length ? `In the fight now: ${summary(n)}. Saving moves them out of the fight and into this list.` : 'Add the enemies in Combat as usual, then come back here to save them for later.';
+    $('fiSaveRow').hidden = !n.length;
+    $('fiParty').checked = F.party;
+    box.replaceChildren();
+    if (!F.list.length) box.append(el('div', 'empty-sm', 'No prepared fights yet.'));
+    for (const f of F.list) {
+      const row = el('div', 'fight'), t = el('div'), go = el('button', 'primary', 'Start'), ch = el('button', '', 'Change'), x = el('button', 'mini x', 'Delete');
+      t.append(el('b', '', f.name), el('small', '', summary(f.list)));
+      go.onclick = () => startFight(f);
+      ch.onclick = () => startFight(f, true);
+      x.onclick = () => { if (!confirm(`Delete the prepared fight “${f.name}”?`)) return; F.list = F.list.filter(o => o !== f); saveF(); renderFights(); };
+      row.append(t, go, ch, x);
+      box.append(row);
+    }
   }
 
   /* ── moments: things the DM sets off for the table ── */
@@ -3281,6 +3445,14 @@ async function runControl() {
     foundOpen ? drawFound() : closeFound();
     loadBook();
   };
+  for (const b of $('statAdv').children) b.onclick = () => statMode(b.dataset.m);
+  $('rollIn').oninput = () => {   // rolled in the stats on the phone
+    try { const r = JSON.parse($('rollIn').value); if (/^[\d\s()+−,]*$/.test(r.detail.replace(/<\/?s>/g, '')) && Number.isFinite(r.total)) showRoll(r, true); } catch {}
+  };
+  $('cbFights').onclick = () => { renderFights(); $('fightDlg').showModal(); };
+  $('fiSave').onclick = saveFight;
+  $('fiName').onkeydown = e => { if (e.key === 'Enter') saveFight(); e.stopPropagation(); };
+  $('fiParty').onchange = e => { F.party = e.target.checked; saveF(); };
   $('cbPick').oninput = () => { try { fillIn(JSON.parse($('cbPick').value)); } catch {} };
   $('cbFound').onmousedown = e => e.preventDefault();   // the name keeps the cursor
   $('cbBrowse').onclick = () => { if (foundOpen && foundAll) return closeFound(); foundOpen = foundAll = true; loadBook(); drawFound(); $('cbFound').scrollTop = 0; };
