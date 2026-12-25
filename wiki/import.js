@@ -524,6 +524,7 @@ const GEAR = /^(weapons?|firearms|armor|adventuring-gear|wondrous-items?|magic-i
 function wikidotCat(u) {
   const [a, b] = decodeURI8(u.pathname).toLowerCase().replace(/^\/|\/$/g, '').split(':');
   if (/^(artificer|barbarian|bard|blood-hunter|cleric|druid|fighter|monk|mystic|paladin|ranger|rogue|sorcerer|warlock|wizard)$/.test(a)) return 'Classes/' + shelf(a);
+  if (a === 'multisubclass') return 'Classes/Several classes';
   return GEAR.test(a) ? 'Items' : b || /^(spells|lineage|feats|backgrounds|monsters)$/.test(a) ? shelf(a) : '';
 }
 const catFrom = u => /(^|\.)wikidot\.com$/.test(u.hostname) ? wikidotCat(u) : shelf(u.pathname.match(/^\/([^:/]+):/)?.[1]);

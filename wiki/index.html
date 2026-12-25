@@ -26,7 +26,7 @@ body{min-height:100vh;color:var(--text);font:15px/1.5 var(--ui);
 ::selection{background:var(--gold);color:#120e08}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
 a{color:inherit}
-svg.g{fill:currentColor!important;stroke:none!important}   /* the filled ones, from game-icons.net */
+svg.g{fill:currentColor!important;stroke:none!important}   /* the filled ones, from icons/ */
 svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* buttons and fields */
@@ -197,8 +197,9 @@ main{padding:26px 26px 90px;transition:margin .22s}
 #menu .sub a>svg{width:17px;height:17px;color:var(--gold);opacity:.85}
 #menu .sub a>.dot{margin-inline-start:auto;flex:none}
 .sub details summary svg:first-child{width:18px;height:18px;color:var(--gold)}
-.credit{padding:18px 10px 4px;font-size:12px;color:var(--muted)}
-.credit a{color:inherit}
+.part{margin:0 0 12px;font:600 21px/1.25 var(--display);color:var(--gold)}
+.sub .tests{margin-top:4px}
+.sub .tests>summary{color:var(--muted);font-size:14px}
 .name{display:flex;align-items:center;gap:14px}
 .name h1{min-width:0}
 .name>svg,.name>button svg{width:44px;height:44px;color:#8a4f1d}
@@ -382,7 +383,7 @@ const artOf = name => doc.art?.[name] || book?.ART[name];
 const booked = import(new URL('icons.js', document.baseURI)).then(m => { book = m; }, () => {});   // without it there are still the plain ones
 function icon(name, art = name.startsWith('g:') ? artOf(name.slice(2)) : '') {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-  s.setAttribute('viewBox', art ? '0 0 512 512' : '0 0 24 24'); s.setAttribute('class', art ? 'i g' : 'i'); s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', art ? 'i g' : 'i'); s.setAttribute('aria-hidden', 'true');
   p.setAttribute('d', art || ICONS[name] || ICONS.page);
   s.append(p);
   return s;
@@ -401,7 +402,7 @@ const KINDS = [
   { cat: 'Sessions', one: 'Session', icon: 'session', is: /session|\bstory|recap|chronicle|מפגש|סיפור/i, heads: ['What happened', 'Who we met', 'What we found', 'Next time'] }
 ];
 const byName = s => { const n = book?.find(s); return n ? 'g:' + n : ''; };
-const catIcon = c => doc.icons?.[c] ? 'g:' + doc.icons[c] : byName(leaf(c || '')) || (c || '').includes('/') && catIcon(c.split('/')[0]) || plainIcon(c);
+const catIcon = c => artOf(doc.icons?.[c]) ? 'g:' + doc.icons[c] : byName(leaf(c || '')) || (c || '').includes('/') && catIcon(c.split('/')[0]) || plainIcon(c);
 /* A page's icon: the one the DM chose, else by its name, else by the school a spell says it is, else its category's. */
 const SCHOOL = /(?:\d(?:st|nd|rd|th)[- ]level\s+)?\b(abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)\b(?:\s+cantrip)?/i;
 const schools = new WeakMap();
@@ -410,7 +411,7 @@ function schoolOf(p) {
   if (!schools.has(p.doc)) { const t = textOf(p.doc).slice(0, 160), m = /cantrip|level/i.test(t) && t.match(SCHOOL); schools.set(p.doc, m ? m[1] : ''); }
   return schools.get(p.doc);
 }
-const iconOf = (p, c = p.id ? catOf(p) : p.cat) => p.icon ? 'g:' + p.icon : byName(short(p, c)) || byName(schoolOf(p)) || catIcon(c);
+const iconOf = (p, c = p.id ? catOf(p) : p.cat) => p.icon && artOf(p.icon) ? 'g:' + p.icon : byName(short(p, c)) || byName(schoolOf(p)) || catIcon(c);
 const plainIcon = c => KINDS.find(k => k.is.test(c || ''))?.icon || (/god|deit|faith|religion|אלים/i.test(c || '') ? 'god' : /class|subclass/i.test(c || '') ? 'shield' : /spell|cantrip|כישו|קסמ/i.test(c || '') ? 'spark' : /monster|creature|beast|bestiary|מפלצ/i.test(c || '') ? 'beast' : 'page');
 
 let key = localStorage.getItem('dm-prep-key') || '';
@@ -654,6 +655,23 @@ function tree(pages) {   // [{ c, n, pages, subs: [{ c, pages }] }], by name, th
   }
   return [...by.values()].sort((a, b) => !a.c - !b.c || a.c.localeCompare(b.c)).map(t => ({ ...t, pages: inOrder(t.pages, t.c), subs: [...t.subs].sort(([a], [b]) => a.localeCompare(b)).map(([c, ps]) => ({ c, pages: inOrder(ps, c) })) }));
 }
+/* A class's pages sort themselves: the class, its subclasses, and apart from those the test versions Wizards of the
+   Coast tried out before a book ("Unearthed Arcana", UA), which are easily taken for the real thing. */
+const fromTest = new WeakMap();   // an imported page ends with where it came from, and that address can say it when the title doesn't
+const isTest = p => {
+  if (/\bUA\b|unearthed arcana/i.test(p.title)) return true;
+  if (!p.doc) return false;
+  if (!fromTest.has(p.doc)) fromTest.set(p.doc, /"href":"[^"]*-ua"/.test(JSON.stringify(p.doc.content?.at(-1) || '')));
+  return fromTest.get(p.doc);
+};
+const isClass = c => c.includes('/') && single(c.split('/')[0]) === 'class';
+const TESTS = 'Test versions (Unearthed Arcana)';
+function parts(ps, c) {   // [[heading or '', pages]]
+  const tests = ps.filter(isTest), real = ps.filter(p => !isTest(p));
+  if (!isClass(c)) return [['', real], [TESTS, tests]].filter(([, x]) => x.length);
+  return [['', real.filter(p => alike(p.title, leaf(c)))], ['Subclasses', real.filter(p => !alike(p.title, leaf(c)))], [TESTS, tests]].filter(([, x]) => x.length);
+}
+const tested = (p, c) => short(p, c).replace(/\s*\(?\bUA\)?$/i, '');   // under that heading the letters say nothing new
 /* an import's category, as the one that is here already when it's only spelled differently */
 const fitCat = c => { c = cleanCat(c); const have = allCats(); return have.find(x => x === c) || have.find(x => x.split('/').length === c.split('/').length && alike(x, c)) || c.includes('/') && have.find(x => alike(x, leaf(c))) || c; };
 const NEW_CAT = 'Name of the category. For one inside another write both, like Classes / Monk:';
@@ -690,7 +708,7 @@ function drawMenu() {
   $('brand').textContent = byId(FRONT)?.title || 'Wiki';
   list.replaceChildren();
   const go = (href, ic, text, on) => { const a = link(href, 'go' + (on ? ' on' : '')); a.append(icon(ic), el('span', '', text)); if (on) a.setAttribute('aria-current', 'page'); list.append(a); };
-  const sub = (ps, c = '') => { const s = el('div', 'sub'); for (const p of ps) { const a = link('#/' + p.id, p.id === r.id ? 'on' : ''); a.append(icon(iconOf(p)), el('span', '', short(p, c))); a.dir = 'auto'; if (p.id === r.id) a.setAttribute('aria-current', 'page'); a.append(dot(p)); s.append(a); } return s; };
+  const sub = (ps, c = '', call = short) => { const s = el('div', 'sub'); for (const p of ps) { const a = link('#/' + p.id, p.id === r.id ? 'on' : ''); a.append(icon(iconOf(p)), el('span', '', call(p, c))); a.dir = 'auto'; if (p.id === r.id) a.setAttribute('aria-current', 'page'); a.append(dot(p)); s.append(a); } return s; };
   if (q) {   // the title counts more than the text
     const hits = doc.pages.filter(p => norm(`${p.title} ${p.cat} ${textOf(p.doc)}`).includes(q));
     const first = sorted(hits.filter(p => norm(p.title).includes(q))), rest = sorted(hits.filter(p => !norm(p.title).includes(q)));
@@ -708,9 +726,19 @@ function drawMenu() {
     d.open = at !== null && inside(at, c) || (folded.get(c) ?? open);
     s.onclick = () => folded.set(c, !d.open);
     s.append(icon(catIcon(c)), auto('span', '', c ? leaf(c) : catName(c)), el('span', 'n', n), turn);
-    const some = ps.length > 14 ? ps.filter((p, i) => i < 12 || p.id === r.id) : ps, box = sub(some, c);
+    const tests = ps.filter(isTest), real = ps.filter(p => !isTest(p)), apart = tests.length && real.length, list = apart ? real : ps;
+    const some = list.length > 14 ? list.filter((p, i) => i < 12 || p.id === r.id) : list, box = sub(some, c);
     box.prepend(...subs);
-    if (n > 1) box.append(link(catHref(c), 'all', some.length < ps.length ? `See all ${n}` : 'See them all'));
+    if (apart) {   // folded away until somebody wants them
+      const t = el('details', 'tests'), h = el('summary'), k = c + '\t', turn = icon('turn');
+      turn.classList.add('turn');
+      t.open = tests.some(p => p.id === r.id) || (folded.get(k) ?? false);
+      h.onclick = () => folded.set(k, !t.open);
+      h.append(el('span', '', 'Test versions (UA)'), el('span', 'n', tests.length), turn);
+      t.append(h, sub(tests, c, tested));
+      box.append(t);
+    }
+    if (n > 1) box.append(link(catHref(c), 'all', some.length < list.length ? `See all ${n}` : 'See them all'));
     d.append(s, box);
     return d;
   };
@@ -725,7 +753,6 @@ function drawMenu() {
     go('#/deleted', 'trash', 'Deleted pages', r.id === 'deleted');
     if (!LOCAL) go('../', 'screen', 'DM Screen');
   }
-  if (book) { const by = el('div', 'credit', 'Icons by Lorc, Delapouite and others, '), a = link('https://game-icons.net', '', 'game-icons.net'), l = link('https://creativecommons.org/licenses/by/3.0/', '', 'CC BY 3.0'); a.target = l.target = '_blank'; a.rel = l.rel = 'noopener'; by.append(a, ', ', l); list.append(by); }
 }
 
 /* ═════════════════════ WHAT IS ON THE SCREEN ═════════════════════ */
@@ -737,10 +764,10 @@ function route() {   // #/  #/ID  #/ID/edit  #/ID/history  #/new  #/new/TITLE  #
 }
 const orn = () => { const o = el('div', 'orn'); o.append(el('i')); return o; };
 function secHead(ic, text, level = 'h2') { const h = el('div', 'secHead'); h.append(icon(ic), auto(level, '', text)); return h; }
-function cards(pages, c = '') {
+function cards(pages, c = '', call = short) {
   const box = el('div', 'cards' + (pages.some(pictureOf) ? '' : ' plain'));
   for (const p of pages) {
-    const a = link('#/' + p.id, 'card'), top = el('div', 'top'), inn = el('div', 'in'), pic = pictureOf(p), name = auto('b', '', short(p, c)), t = excerpt(p);
+    const a = link('#/' + p.id, 'card'), top = el('div', 'top'), inn = el('div', 'in'), pic = pictureOf(p), name = auto('b', '', call(p, c)), t = excerpt(p);
     if (pic) { const img = el('img'); img.alt = ''; img.loading = 'lazy'; setPicture(img, pic); top.append(img); } else top.append(icon(iconOf(p)));
     if (box.classList.contains('plain')) name.prepend(icon(iconOf(p)));
     name.append(tag(p));
@@ -751,12 +778,12 @@ function cards(pages, c = '') {
   }
   return box;
 }
-function rows(pages, right, c = '') {
+function rows(pages, right, c = '', call = short) {
   const box = el('div', 'rows');
-  for (const p of pages) { const a = link('#/' + p.id), name = auto('b', '', short(p, c)); name.append(tag(p)); a.append(icon(iconOf(p)), name, auto('span', 'when', right(p))); box.append(a); }
+  for (const p of pages) { const a = link('#/' + p.id), name = auto('b', '', call(p, c)); name.append(tag(p)); a.append(icon(iconOf(p)), name, auto('span', 'when', right(p))); box.append(a); }
   return box;
 }
-const tiles = subs => { const box = el('div', 'tiles'); for (const s of subs) { const a = link(catHref(s.c)); a.append(icon(catIcon(s.c)), auto('b', '', leaf(s.c)), el('span', '', count(s.pages.length))); box.append(a); } return box; };
+const tiles = subs => { const box = el('div', 'tiles'); for (const s of subs) { const a = link(catHref(s.c)); a.append(icon(catIcon(s.c)), auto('b', '', leaf(s.c)), el('span', '', isClass(s.c) ? count(s.pages.filter(p => !alike(p.title, leaf(s.c)) && !isTest(p)).length || s.pages.length, 'subclass', 'subclasses') : count(s.pages.length))); box.append(a); } return box; };
 function drawCat(c, page) {
   const g = tree(others()).find(x => x.c === c.split('/')[0]), subs = c.includes('/') ? [] : g?.subs || [], ps = (c.includes('/') ? g?.subs.find(x => x.c === c)?.pages : g?.pages) || [], n = ps.length + subs.reduce((a, s) => a + s.pages.length, 0);
   if (c.includes('/')) { const up = c.split('/')[0], a = link(catHref(up), 'crumb'); a.style.color = 'var(--muted)'; a.append(icon(catIcon(up)), auto('span', '', up)); page.append(a); }
@@ -769,7 +796,13 @@ function drawCat(c, page) {
     page.append(acts);
   } else page.append(el('p', 'lead', n ? count(n) : 'Nothing is in here yet.'));
   if (subs.length) page.append(tiles(subs));
-  if (ps.length) page.append(ps.length > 24 ? rows(ps, p => p.id && excerpt(p).slice(0, 60), c) : cards(ps, c));
+  for (const [title, some] of parts(ps, c)) {
+    const sec = el('section', title ? 'sec' : ''), call = title === TESTS ? tested : short;
+    if (title) sec.append(el('h2', 'part', title));
+    if (title === TESTS) sec.append(el('p', 'lead', 'Tried out before a book came out. The rules in the book can be different.'));
+    sec.append(some.length > 24 ? rows(some, p => p.id && excerpt(p).slice(0, 60), c, call) : cards(some, c, call));
+    page.append(sec);
+  }
 }
 /* Categories aren't part of what is being written, so a change to them reaches published pages at once. */
 async function recat(what, ids, to, from) {   // to(category) gives the new one; from: the category that is being renamed
@@ -796,7 +829,7 @@ function pickIcon(what, now, hint) {   // answers a name, '' for "choose it for 
   find.value = '';
   return new Promise(done => {
     let answer = null;
-    const one = n => { const b = button('', n === now ? 'on' : '', () => { answer = n; dlg.close(); }); b.append(icon('', everyIcon[n]), n.replace(/-/g, ' ')); return b; };
+    const one = n => { const b = button('', n === now ? 'on' : '', () => { answer = n; dlg.close(); }); b.append(icon('', everyIcon[n]), n.replace(/-variant\b/g, '').replace(/-/g, ' ')); return b; };
     const show = () => {
       const q = book ? book.plain(find.value) : norm(find.value), all = Object.keys(everyIcon), parts = q.split(' ').filter(Boolean);
       box.replaceChildren();
