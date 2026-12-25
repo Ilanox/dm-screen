@@ -51,8 +51,11 @@ export function tidy(blocks) {
       if (items.length) out.push({ type: n.type, ...(n.type === 'orderedList' ? { attrs: { start: 1 } } : {}), content: items });
     } else if (n.type === 'table') {
       const rows = (n.content || []).filter(r => r.content?.length).map(r => ({ type: 'tableRow', content: r.content.map(c => { const k = tidy(c.content); return { type: c.type, attrs: { colspan: c.attrs?.colspan || 1, rowspan: c.attrs?.rowspan || 1 }, content: k.length ? k : [para()] }; }) }));
+      const said = c => c.content.some(b => b.type !== 'paragraph' || b.content);
+      if (!rows.some(r => r.content.some(c => c.attrs.rowspan > 1))) for (let i = rows.length; i--;) if (!rows[i].content.some(said)) rows.splice(i, 1);   // empty rows, often a header nobody filled in
+      if (!rows.length) continue;
       if (rows.length === 1 && rows[0].content.length === 1) out.push(...rows[0].content[0].content.filter(b => b.content || b.type !== 'paragraph'));   // only there for the looks
-      else if (rows.length) out.push({ type: 'table', content: rows });
+      else out.push({ type: 'table', content: rows });
     }
   }
   return out;
@@ -69,7 +72,22 @@ const inert = html => new DOMParser().parseFromString(html, 'text/html');   // r
 export function fromHtml(html, ctx = {}) {
   const root = typeof html === 'string' ? inert(html).body : html;
   for (const e of root.querySelectorAll(JUNK)) e.remove();
+  if (ctx.web) {
+    for (const a of root.querySelectorAll('a[href]')) if (/\.(ogg|oga|mp3|wav)([?#/]|$)/i.test(a.getAttribute('href'))) a.remove();
+    bareHeadings(root, ctx.web.pictures);
+  }
   return tidy(blocksOf(root, ctx));
+}
+function bareHeadings(root, pictures) {   // "Gallery", "References": headings whose contents stayed behind
+  const all = [...root.querySelectorAll('h1,h2,h3,h4,h5,h6')], left = [];
+  for (const h of all.reverse()) {
+    const next = left.findLast(x => x.tagName <= h.tagName), r = root.ownerDocument.createRange();
+    r.setStartAfter(h);
+    next ? r.setEndBefore(next) : r.setEndAfter(root.lastChild);
+    const c = r.cloneContents();
+    for (const e of c.querySelectorAll('script,style,noscript')) e.remove();
+    if (!c.textContent.trim() && !(pictures && c.querySelector('img'))) h.remove(); else left.push(h);
+  }
 }
 function blocksOf(root, ctx) {
   const out = [];
@@ -269,13 +287,13 @@ const picFile = f => async () => new Blob([await f.bytes()], { type: 'image/' + 
 const link = href => isWeb(href) || /^mailto:/i.test(href) ? { type: 'link', attrs: { href } } : null;
 
 /* the names other sites use for the same shelves */
-const SHELF = { People: 'character characters person people npc npcs pc pcs individual individuals', Places: 'location locations place places settlement settlements geography building buildings landmark region regions', Items: 'item items object objects vehicle weapon weapons artifact artifacts', Quests: 'quest quests plot plots', Spells: 'spell spells', Monsters: 'monster monsters creature creatures bestiary', Sessions: 'session sessions journal journals report reports adventurelog adventurelogs adventurelogpost post posts sessionreport' };
+const SHELF = { Backgrounds: 'background backgrounds', Feats: 'feat feats', Lineages: 'lineage lineages', People: 'character characters person people npc npcs pc pcs individual individuals', Places: 'location locations place places settlement settlements geography building buildings landmark region regions', Items: 'item items object objects vehicle weapon weapons artifact artifacts', Quests: 'quest quests plot plots', Spells: 'spell spells', Monsters: 'monster monsters creature creatures bestiary', Sessions: 'session sessions journal journals report reports adventurelog adventurelogs adventurelogpost post posts sessionreport' };
 export function shelf(s) {
   const w = String(s || '').replace(/[-_\s]+/g, ' ').replace(/\s[0-9a-f]{32}$/, '').trim();
   if (!w || /^(note|notes|article|articles|wiki|wikipage|wikipages|page|pages|wiki page|wiki pages|main|world|html|json|generic|export|content|entries)$/i.test(w)) return '';
   const k = w.toLowerCase().replace(/ /g, '');
   for (const c in SHELF) if (SHELF[c].split(' ').includes(k)) return c;
-  return (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w).slice(0, 60);
+  return (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w).replace(/\s*\/\s*/g, ' & ').slice(0, 60);   // a slash would put it inside another
 }
 
 /* ═════════ each site ═════════ */
@@ -501,9 +519,17 @@ function ready(r) {
 
 /* ═════════ an address of a site that browsers may not read: its HTML comes through env.fetchPages ═════════ */
 /* where the text and its title are, for the sites worth knowing; the last one is for all the others */
+/* the rules wikis on Wikidot name their pages "monk:way-of-mercy", "spell:fireball", "weapons" */
+const GEAR = /^(weapons?|firearms|armor|adventuring-gear|wondrous-items?|magic-items?|trinkets|poisons?|tools|explosives|siege-equipment|currency|potions?|herbs)$/;
+function wikidotCat(u) {
+  const [a, b] = decodeURI8(u.pathname).toLowerCase().replace(/^\/|\/$/g, '').split(':');
+  if (/^(artificer|barbarian|bard|blood-hunter|cleric|druid|fighter|monk|mystic|paladin|ranger|rogue|sorcerer|warlock|wizard)$/.test(a)) return 'Classes/' + shelf(a);
+  return GEAR.test(a) ? 'Items' : b || /^(spells|lineage|feats|backgrounds|monsters)$/.test(a) ? shelf(a) : '';
+}
+const catFrom = u => /(^|\.)wikidot\.com$/.test(u.hostname) ? wikidotCat(u) : shelf(u.pathname.match(/^\/([^:/]+):/)?.[1]);
 const LAYOUT = [
-  { is: d => d.querySelector('#page-content') && d.querySelector('.page-title,#page-title,#main-content,.main-content'), body: '#page-content', title: '#page-title,.page-title', drop: '.yui-nav,.page-rate-widget-box,.creditRate,.collapsible-block-folded,.collapsible-block-unfolded-link,.content-separator,.page-tags', cat: (d, u) => u.pathname.match(/^\/([^:/]+):/)?.[1] },   // Wikidot
-  { is: d => d.querySelector('.entity-content'), body: '.entity-content', title: '.entity-name', drop: '.word-count', cat: d => String(d.body.className).match(/kanka-entity-([a-z_]+)/)?.[1] },   // Kanka
+  { is: d => d.querySelector('#page-content') && d.querySelector('.page-title,#page-title,#main-content,.main-content'), body: '#page-content', title: '#page-title,.page-title', drop: '.yui-nav,.page-rate-widget-box,.creditRate,.collapsible-block-folded,.collapsible-block-unfolded-link,.content-separator,.page-tags,.hover>span', cat: (d, u) => catFrom(u) },   // Wikidot
+  { is: d => d.querySelector('.entity-content'), body: '.entity-content', title: '.entity-name', drop: '.word-count', cat: d => shelf(String(d.body.className).match(/kanka-entity-([a-z_]+)/)?.[1]) },   // Kanka
   { is: d => d.querySelector('#mw-content-text'), body: '#mw-content-text', title: '#firstHeading', drop: '' },
   { is: () => true, body: 'article,main,[role=main],#content,.content', title: 'main h1,article h1,h1', drop: 'form,[role=navigation],[aria-hidden=true]' }
 ];
@@ -532,6 +558,7 @@ function readPage(p, pictures) {   // one fetched page: { url, at, html }
   if (here.pathname === '/' || !links.size) for (const e of d.querySelectorAll('#side-bar,#top-bar,.side-bar,.top-bar')) collect(e);   // Wikidot's menus: the way into the whole wiki
   h?.remove();
   const ctx = {
+    web: { pictures },
     link: href => { const t = /^#/.test(href) ? null : at(href); return !t ? null : mine(t) ? (hostKey(t) === hostKey(here) ? null : { type: 'page', attrs: { ref: 'url:' + hostKey(t) } }) : link(t.href); },
     picture: (src, img) => { const t = pictures && !(+img.getAttribute('width') < 60 && img.getAttribute('width')) ? at(src) : null; return t && /^https?:/.test(t.href) && src ? { src: t.href } : null; }
   };
@@ -546,7 +573,7 @@ function readPage(p, pictures) {   // one fetched page: { url, at, html }
   }
   const rights = d.querySelector('a[rel~=license]')?.textContent.trim().replace(/\s+/g, ' ') || '', full = tidy(blocks);
   if (full.length) full.push({ type: 'horizontalRule' }, para(text('From ', [{ type: 'italic' }]), text(title || 'a page', [{ type: 'italic' }, link(here.href)]), text(` on ${site}${rights ? `, shared under the ${rights}` : ''}. Changed for this wiki.`, [{ type: 'italic' }])));
-  return { title, cat: shelf(lay.cat?.(d, here)), blocks: full, links: [...links.values()], site, rights, here };
+  return { title, cat: lay.cat?.(d, here) || '', blocks: full, links: [...links.values()], site, rights, here };
 }
 async function readSite(u, { pictures, fetchPages }) {
   const [p] = await fetchPages([u.href]);
@@ -562,7 +589,7 @@ async function readSite(u, { pictures, fetchPages }) {
   const pages = [{ title: first.title, cat: first.cat, keys: ['url:' + hostKey(first.here), 'url:' + hostKey(u)], blocks: first.blocks, on: true }];
   for (const l of links) {
     const t = new URL(l.url), k = hostKey(t), slug = decodeURI8(t.pathname.split('/').filter(Boolean).pop() || '').replace(/^[^:]*:/, '').replace(/[-_]+/g, ' ');
-    pages.push({ title: l.name.length > 1 && !/^(here|link|this|more|read more|\d+)$/i.test(l.name) ? l.name : slug, cat: shelf(t.pathname.match(/^\/([^:/]+):/)?.[1]), keys: ['url:' + k], on: false, url: l.url,
+    pages.push({ title: l.name.length > 1 && !/^(here|link|this|more|read more|\d+)$/i.test(l.name) ? l.name : slug, cat: catFrom(t), keys: ['url:' + k], on: false, url: l.url,
       load: async () => { const r = got.get(l.url); if (!r || r.error) throw oops(r?.error || 'not fetched'); const { title, cat, blocks } = readPage(r, pictures); return { title: title || l.name, cat, blocks }; } });
   }
   const before = async chosen => {   // the job brings many at once, so everything is asked for together
@@ -607,12 +634,13 @@ export async function readLink(address, env = {}) {
   if (left) notes.push('The wiki has more pages than this. The first 500 are here; give the address of a category for the others.');
   if (rights) notes.push(`${g.sitename} shares its text under ${rights}. Every page gets a line that says where it came from: leave it in when you publish.`);
   if (!pictures) notes.push('The pictures stay behind.');
-  const guess = cs => { const s = cs.join(' ').toLowerCase(); return /inhabitants|individuals|characters|\bmales\b|\bfemales\b|npcs/.test(s) ? 'People' : /deit|\bgods\b/.test(s) ? 'Gods' : /locations|settlements|buildings|\binns\b|taverns|cities|villages|regions|castles/.test(s) ? 'Places' : /items|weapons|armou?r|artifacts/.test(s) ? 'Items' : ''; };
+  const guess = cs => { const s = cs.join(' ').toLowerCase(); return /inhabitants|individuals|characters|\bmales\b|\bfemales\b|npcs/.test(s) ? 'People' : /deit|\bgods\b/.test(s) ? 'Gods' : /locations|settlements|buildings|\binns\b|taverns|cities|villages|regions|castles/.test(s) ? 'Places' : /items|weapons|armou?r|artifacts/.test(s) ? 'Items' : /organi[sz]ations|factions|guilds|parties|orders/.test(s) ? 'Groups' : /monsters|creatures|races|beasts/.test(s) ? 'Monsters' : /spells/.test(s) ? 'Spells' : /events|history|calendar|\byears\b/.test(s) ? 'History' : ''; };
   const pages = titles.map(title => ({ title, cat, keys: ['mw:' + norm(title)], load: async () => {
     const r = (await ask({ action: 'parse', page: title, prop: 'text|categories', redirects: 1, disableeditsection: 1, disabletoc: 1 })).parse;
     if (!r) throw oops(`“${title}” couldn’t be read.`);
     const here = u.origin + artPath + encodeURIComponent(title.replace(/ /g, '_'));
     const ctx = {
+      web: { pictures },
       link: (href, a) => {
         if (a.classList.contains('new') || a.classList.contains('image') || a.querySelector('img')) return null;
         let t; try { t = new URL(href, here); } catch { return null; }
