@@ -602,7 +602,13 @@ async function readSite(u, { pictures, fetchPages }) {
 
 /* ═════════ an address: Fandom and every other wiki that runs MediaWiki ═════════ */
 const EXPORT_ONLY = [[/worldanvil\.com/i, 'World Anvil'], [/legendkeeper\.com/i, 'LegendKeeper'], [/obsidianportal\.com/i, 'Obsidian Portal'], [/notion\.(so|site|com)/i, 'Notion'], [/dndbeyond\.com/i, 'D&D Beyond']];
-export async function readLink(address, env = {}) {
+/* The campaign plays by the 2014 rules, and the 2024 ones look the same but have other numbers. */
+export async function readLink(address, env) {
+  const r = await readAddress(address, env);
+  if (/2024|5\.5e|onednd|one-dnd/i.test(`${address} ${r.from} ${r.pages[0]?.title}`)) r.notes = ['Careful: this is from the 2024 rules, and you play by the 2014 ones, so the numbers can differ. For 2014, use dnd5e.wikidot.com.', ...(r.notes || [])];
+  return r;
+}
+async function readAddress(address, env = {}) {
   const { pictures } = env;
   let u;
   try { u = new URL(/^https?:/i.test(address) ? address : 'https://' + address); } catch { throw oops('That isn’t a web address.'); }

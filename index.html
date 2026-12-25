@@ -2616,7 +2616,7 @@ async function runControl() {
   }
 
   /* ── who can be put in the fight, with their stats ──
-     First the DM's own wiki, then the monsters of the free D&D rules (monsters.json). A wiki page counts when numbers
+     First the DM's own wiki, then the monsters of the free 2014 D&D rules (monsters.json). A wiki page counts when numbers
      can be read from its text ("Armor Class 15", "HP: 7", a table with DEX in it), whatever wiki it came from. */
   const book = { rules: [], wiki: [], at: 0, busy: null };
   const CREATURES = /monster|creature|beast|bestiary|enem|villain|npc|people|person|character|מפלצ|אויב|דמוי|אנשים/i;
@@ -2683,7 +2683,7 @@ async function runControl() {
     if (e?.picked) $('cbName').value = e.name;
     filled = e;
     const some = e && (e.ac != null || e.hp != null);
-    $('cbFrom').textContent = !e ? '' : !some ? 'Their wiki page has no numbers to read. Type them here.' : e.from.wiki && !e.from.rules ? 'Stats from your wiki' : e.from.wiki ? 'In your wiki; stats from the free D&D rules' : 'Stats from the free D&D rules';
+    $('cbFrom').textContent = !e ? '' : !some ? 'Their wiki page has no numbers to read. Type them here.' : e.from.wiki && !e.from.rules ? 'Stats from your wiki' : e.from.wiki ? 'In your wiki; stats from the free 2014 rules' : 'Stats from the free 2014 rules';
   }
   function use(e, picked) {
     const x = e && { name: e.name, ac: e.ac, hp: e.hp, init: e.init, from: e.from, picked };
@@ -2719,7 +2719,7 @@ async function runControl() {
     };
     put('Your wiki', own);
     if (foundAll && !own.length) box.append(el('h4', '', 'Your wiki'), el('p', '', book.busy ? 'Looking…' : book.doc ? 'No creatures there yet. In the wiki, press New page and start with Monster.' : 'The wiki can’t be reached right now.'));
-    put('Free D&D rules', rules);
+    put('Free D&D rules (2014)', rules);
     box.hidden = !box.children.length;
     box.style.maxHeight = Math.max(150, Math.min(420, $('cbForm').getBoundingClientRect().top - $('tools').getBoundingClientRect().top - 12)) + 'px';   // no taller than the room above it
     box.scrollTop = top;
