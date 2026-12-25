@@ -577,7 +577,7 @@ function readPage(p, pictures) {   // one fetched page: { url, at, html }
 }
 async function readSite(u, { pictures, fetchPages }) {
   const [p] = await fetchPages([u.href]);
-  if (p.error) throw oops([401, 403, 429, 503].includes(p.status) ? `That site refuses to be read by other programs (it answered ${p.status}). If you can download your wiki there, give the file instead; otherwise copy and paste works.` : p.status === 404 ? 'That page isn’t there. Check the address.' : `The page couldn’t be read: ${p.error}.`);
+  if (p.error) throw oops([401, 403, 429, 503].includes(p.status) ? `That site refuses to be read by other programs (it answered ${p.status}). If you can download your wiki there, give the file instead; otherwise copy and paste works.` : p.status === 404 ? 'That page isn’t there. Check the address.' : /timed out/i.test(p.error) ? 'That site didn’t answer in time. Try again in a minute.' : `The page couldn’t be read: ${p.error}.`);
   if (/\/(login|sign_?in)(\/|$|\?)/i.test(new URL(p.at || p.url).pathname)) throw oops('That page is private: the site asks for a login. Download your wiki there and give the file here. How is written below.');
   const first = readPage(p, pictures);
   if (!first.links.length && inlText(first.blocks.slice(0, -2)).length < 40) throw oops('The page came back empty: that site only draws it on the screen. If you can download your wiki there, give the file instead; otherwise copy and paste works.');
