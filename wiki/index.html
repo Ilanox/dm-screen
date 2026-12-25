@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wiki</title>
+<link rel="icon" href="../icon.png">
+<style>
+@font-face{font-family:Cinzel;src:url(../fonts/cinzel.woff2)}
+@font-face{font-family:"EB Garamond";src:url(../fonts/garamond.woff2)}
+@font-face{font-family:"EB Garamond";font-style:italic;src:url(../fonts/garamond_italic.woff2)}
+@font-face{font-family:"Frank Ruhl";src:url(../fonts/frank.woff2);unicode-range:U+0590-05FF,U+FB1D-FB4F}
+:root{
+  --line:#38261a;--line2:#5a3d24;--row:#27190f;--gold:#d6a54e;--gold-dim:#8f6a32;--text:#efe2c8;--muted:#a89478;--danger:#b9462f;
+  --ink:#2b1c10;--ink2:#6b4a26;--link:#8a2f14;
+  --serif:"EB Garamond","Frank Ruhl",Georgia,serif;--display:Cinzel,"Frank Ruhl",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{height:100%;background:#1a100a}
+body{min-height:100%;color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.42) 0 2px,rgba(255,210,150,.03) 2px 3px,transparent 3px 190px),
+    repeating-linear-gradient(90deg,transparent 0 5px,rgba(0,0,0,.05) 5px 6px,transparent 6px 11px),
+    linear-gradient(#2b1b10,#1a100a) fixed}
+::selection{background:var(--gold);color:#120e08}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 22px;border-bottom:2px solid #0a0604;
+  background:linear-gradient(#3b2515,#22150c);box-shadow:0 1px 0 rgba(214,165,78,.28),0 8px 18px rgba(0,0,0,.5)}
+#brand{font:600 19px/1.2 var(--display);letter-spacing:.08em;color:#f0cf8a;text-decoration:none;text-shadow:0 1px 0 #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+button,.button{font:inherit;color:var(--text);text-decoration:none;background:linear-gradient(#3d2717,#24160c);border:1px solid #0c0705;border-radius:4px;padding:7px 12px;cursor:pointer;white-space:nowrap;
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.1),inset 0 0 0 1px rgba(214,165,78,.13)}
+button:hover,.button:hover{box-shadow:inset 0 0 0 1px rgba(214,165,78,.5)}
+button.primary{background:linear-gradient(#e8c070,#b8862f);color:#22140a;border-color:#3a2710;font-weight:600}
+button.primary:hover{background:linear-gradient(#f0cb80,#c4923a)}
+button.danger:hover{box-shadow:inset 0 0 0 1px var(--danger);color:#f0a091}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{width:100%;color:var(--text);font:inherit;background:#120b06;border:1px solid #0a0604;border-radius:5px;padding:9px 11px;box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 1px 0 rgba(255,214,150,.07)}
+input::placeholder,textarea::placeholder{color:#8d7a60}
+
+main{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto;padding:26px 22px 60px}
+#side{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto}
+#side h2{font:italic 500 18px/1.2 var(--serif);color:#d9b56c;margin:20px 0 6px}
+#side a{display:block;padding:4px 10px;color:var(--text);text-decoration:none;font:17px/1.3 var(--serif);border-inline-start:2px solid transparent;overflow-wrap:anywhere}
+#side a:hover{color:#f6d596}
+#side a.on{border-color:var(--gold);background:linear-gradient(90deg,rgba(214,165,78,.13),transparent)}
+#side small{font:11px system-ui;color:var(--muted);margin-inline-start:6px;white-space:nowrap}
+#side .none{color:var(--muted);padding:14px 10px;font:italic 16px var(--serif)}
+#pagesBtn{display:none}
+
+#note{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;padding:10px 14px;background:var(--row);border:1px solid var(--gold-dim);border-radius:6px}
+#note span{flex:1;min-width:200px}
+#note.bad{border-color:var(--danger);color:#f3b7a8}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.state{flex:1;min-width:150px;color:var(--muted);font-size:13px}
+
+/* the sheet of paper */
+.sheet{color:var(--ink);font:19px/1.55 var(--serif);padding:38px 46px 46px;border:1px solid #6b4a26;border-radius:2px;overflow-wrap:anywhere;
+  background:radial-gradient(ellipse at 30% 10%,#f1e4c4,#e2cfa6 75%,#d2ba8b);box-shadow:inset 0 0 60px rgba(120,80,30,.22),0 10px 26px rgba(0,0,0,.5)}
+.sheet ::selection{background:#6b4a26;color:#f3e6c8}
+.sheet h1,.sheet h2,.sheet h3,.sheet h4{font-family:var(--display);font-weight:600;line-height:1.25;color:#4a2411;text-wrap:balance}
+.sheet h1{font-size:34px}
+.sheet h2{font-size:24px;margin:30px 0 10px;padding-bottom:5px;border-bottom:1px solid rgba(107,74,38,.4)}
+.sheet h3{font-size:20px;margin:24px 0 8px}
+.sheet h4{font-size:17px;margin:20px 0 6px}
+.sheet .cat{font-style:italic;color:var(--ink2);margin-bottom:22px}
+.sheet p,.sheet ul,.sheet ol,.sheet blockquote,.sheet table,.sheet pre{margin:0 0 14px}
+.sheet ul,.sheet ol{padding-inline-start:28px}
+.sheet li>ul,.sheet li>ol{margin:0}
+.sheet a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
+.sheet a.draft{text-decoration-style:dotted}
+.sheet a.missing{text-decoration-style:dashed;color:#a3591c}
+.sheet blockquote{border-inline-start:3px solid #a07a3c;padding:4px 18px;font-style:italic;background:rgba(160,122,60,.12)}
+.sheet blockquote>:last-child{margin-bottom:0}
+.sheet hr{border:0;height:1px;margin:26px 0;background:linear-gradient(90deg,transparent,#8a5f2c,transparent)}
+.sheet img{display:block;max-width:100%;max-height:80vh;margin:6px auto 4px;border:1px solid #6b4a26;background:rgba(107,74,38,.15);min-height:30px}
+.sheet code,.sheet pre{font:15px/1.5 ui-monospace,monospace;background:rgba(107,74,38,.14);border-radius:3px}
+.sheet code{padding:1px 5px}
+.sheet pre{padding:12px 14px;overflow:auto}
+.sheet .wide{overflow-x:auto}
+.sheet table{border-collapse:collapse}
+.sheet th,.sheet td{border:1px solid rgba(107,74,38,.5);padding:5px 12px;text-align:start}
+.sheet th{background:rgba(107,74,38,.16)}
+.sheet .quiet{color:var(--ink2);font-style:italic}
+.index{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 30px}
+.index h2{font-size:19px;margin-top:22px}
+.index ul{list-style:none;padding:0}
+
+/* writing */
+.edit{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.edit label{display:grid;gap:5px;color:var(--muted);font-size:13px}
+.edit label input{font:18px var(--serif)}
+.bar{display:flex;gap:6px;flex-wrap:wrap}
+.bar button{padding:5px 11px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+#body{font:18px/1.55 var(--serif);min-height:60vh;resize:vertical}
+.panes .sheet{padding:22px 26px;min-height:60vh}
+
+@media (max-width:1050px){.panes{grid-template-columns:1fr}#body{min-height:45vh}.panes .sheet{min-height:0}}
+@media (max-width:820px){
+  header{padding:10px 14px;gap:8px;flex-wrap:wrap}
+  main{display:block;padding:16px 12px 50px}
+  #pagesBtn{display:inline-block}
+  #side{display:none;position:static;max-height:none;margin-bottom:18px}
+  body.pages #side{display:block}
+  .sheet{padding:24px 18px 30px}
+  .sheet h1{font-size:27px}
+  .two{grid-template-columns:1fr}
+  .state{flex-basis:100%}
+  button,.button,.bar button{padding:10px 12px}
+  #side a{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a id="brand" href="#/" dir="auto">Wiki</a>
+  <span class="spacer"></span>
+  <button id="pagesBtn" aria-expanded="false" aria-controls="side">Pages</button>
+  <button id="newBtn" class="primary" hidden>New page</button>
+  <a id="panelBtn" class="button" href="../" hidden>DM Screen</a>
+</header>
+<main>
+  <nav id="side" aria-label="Pages">
+    <input id="find" type="search" placeholder="Search" aria-label="Search the wiki" dir="auto">
+    <div id="list"></div>
+  </nav>
+  <div>
+    <div id="note" role="status" hidden></div>
+    <div id="page"></div>
+  </div>
+</main>
+<input type="file" id="picture" accept="image/*" hidden>
+
+<script>
+/* The campaign's wiki. Everybody reads it; whoever has the DM Screen link also writes it.
+
+   Two places on GitHub:
+   - PREP_REPO (private), wiki.json and wiki-img/: every page as it is being written, drafts too.
+   - WIKI_REPO (public),  wiki/wiki.json and wiki/img/: only what was published. Visitors read nothing else.
+   The key is the one from the DM's link, kept by the panel as dm-prep-key. The buttons only show with it, but it is
+   GitHub that refuses to save without it. */
+const PREP_REPO = 'Ilanox/dm-screen-prep';
+const WIKI_REPO = 'Ilanox/dm-screen';   // the site's own repository; the pages are in its wiki/ folder, which publish.sh leaves alone
+const RAW = `https://raw.githubusercontent.com/${WIKI_REPO}/main/wiki/`;
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const FRONT = 'home';   // the page that opens first; its title is the name of the wiki
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const button = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+
+let key = localStorage.getItem('dm-prep-key') || '';
+let editor = false;          // the key works, so this is the DM
+let doc = { v: 1, pages: [] };   // for the DM the private copy, for everybody else the public one
+
+/* ═════════════════════ THE TWO COPIES ═════════════════════ */
+const gh = (repo, path, o = {}) => fetch(`https://api.github.com/repos/${repo}${path && '/' + path}`, {
+  method: o.method || 'GET', cache: 'no-store', body: o.body && JSON.stringify(o.body),
+  headers: { Authorization: `Bearer ${key}`, Accept: o.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+});
+const b64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = () => rej(f.error); f.readAsDataURL(blob); });
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const fail = (text, kind) => Object.assign(new Error(text), { kind });
+const NO_WIKI_KEY = `The DM’s key can’t write to the public wiki yet. On GitHub, open the key “DM Screen prep”, add the repository ${WIKI_REPO.split('/')[1]} to it, and press Try again. The link stays the same.`;
+
+async function getFile(repo, path) {   // { sha, text }, sha '' when it isn't there yet
+  const r = await gh(repo, 'contents/' + path);
+  if (r.status === 404) return { sha: '', text: '' };
+  if (!r.ok) throw fail(`GitHub didn’t answer properly (${r.status}). Try again in a moment.`, r.status === 401 ? 'key' : '');
+  const j = await r.json();
+  return { sha: j.sha, text: j.content ? unb64(j.content) : await (await gh(repo, 'contents/' + path, { raw: true })).text() };   // over 1 MB it comes without its content
+}
+const putFile = async (repo, path, message, blob, sha) => gh(repo, 'contents/' + path, { method: 'PUT', body: { message, content: await b64(blob), ...(sha ? { sha } : {}) } });
+
+async function loadPrivate() {
+  const f = await getFile(PREP_REPO, 'wiki.json');
+  if (!f.sha && !(await gh(PREP_REPO, '')).ok) throw fail('The key doesn’t work any more.', 'key');   // GitHub says "not there" for both
+  return { sha: f.sha, doc: f.text ? JSON.parse(f.text) : { v: 1, pages: [] } };
+}
+async function loadPublic() {
+  const r = await fetch(RAW + 'wiki.json', { cache: 'no-cache' });
+  if (r.status === 404) return { v: 1, pages: [] };   // nothing published yet
+  if (!r.ok) throw fail('The wiki didn’t load. Try again in a moment.');
+  return r.json();
+}
+
+/* One change on top of whatever is saved right now, so two devices writing different pages never undo each other. */
+async function commit(change) {
+  for (let i = 0; ; i++) {
+    const now = await loadPrivate();
+    change(now.doc);
+    const r = await putFile(PREP_REPO, 'wiki.json', 'Update the wiki', new Blob([JSON.stringify(now.doc)]), now.sha);
+    if (r.ok) { doc = now.doc; return; }
+    if (![409, 422].includes(r.status) || i === 3) throw fail(`GitHub didn’t save it (${r.status}). What you wrote is still here, try again.`);
+    await new Promise(res => setTimeout(res, 700 * (i + 1)));   // something else was being saved at the same moment
+  }
+}
+
+const LINK = /\[\[([^\[\]|]+)(?:\|([^\[\]]+))?\]\]/g;
+const PICTURE = /!\[[^\]]*\]\(img:([0-9a-f]{64}\.\w+)\)/g;
+const norm = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
+/* A page keeps its old titles (aka), so links to it still work after it is renamed. */
+const byTitle = t => doc.pages.find(p => norm(p.title) === norm(t)) || doc.pages.find(p => (p.aka || []).some(a => norm(a) === norm(t)));
+const byId = id => doc.pages.find(p => p.id === id);
+
+/* What visitors get. A link to a page that isn't published becomes plain words, so it gives nothing away. */
+function publicDoc() {
+  const pages = doc.pages.filter(p => p.pub).map(p => ({
+    id: p.id, title: p.pub.title, cat: p.pub.cat, at: p.pub.at,
+    body: p.pub.body.replace(LINK, (_, title, label) => { const t = byTitle(title); return t?.pub ? `[[#${t.id}|${label || title}]]` : label || title; })
+  }));
+  return { v: 1, pages };
+}
+async function pushPublic() {
+  const out = publicDoc(), text = JSON.stringify(out);
+  const refused = r => fail([401, 403, 404].includes(r.status) ? NO_WIKI_KEY : `GitHub didn’t take the public copy (${r.status}).`);
+  const want = new Set(out.pages.flatMap(p => [...p.body.matchAll(PICTURE)].map(m => m[1])));
+  const dir = await gh(WIKI_REPO, 'contents/wiki/img'), there = dir.ok ? await dir.json() : [];
+  for (const name of want) {
+    if (there.some(f => f.name === name)) continue;
+    const pic = await gh(PREP_REPO, 'contents/wiki-img/' + name, { raw: true });
+    if (!pic.ok) continue;   // it is gone from the prep; the page is still worth publishing
+    const r = await putFile(WIKI_REPO, 'wiki/img/' + name, 'Add a picture', await pic.blob());
+    if (!r.ok && r.status !== 422) throw refused(r);
+  }
+  for (let i = 0; ; i++) {
+    const now = await getFile(WIKI_REPO, 'wiki/wiki.json');
+    if (now.text === text) break;
+    const r = await putFile(WIKI_REPO, 'wiki/wiki.json', 'Update the wiki', new Blob([text]), now.sha);
+    if (r.ok) break;
+    if (![409, 422].includes(r.status) || i === 3) throw refused(r);
+    await new Promise(res => setTimeout(res, 700 * (i + 1)));
+  }
+  for (const f of there) if (!want.has(f.name))   // nothing shows these any more
+    await gh(WIKI_REPO, 'contents/wiki/img/' + f.name, { method: 'DELETE', body: { message: 'Remove a picture', sha: f.sha } });
+}
+
+/* ═════════════════════ FROM TEXT TO PAGE ═════════════════════
+   A small Markdown. It only ever makes elements and text nodes, never HTML from what was typed. */
+const pictures = {};   // name: address, for the DM's pictures that only the key can open
+function setPicture(img, name) {
+  if (!editor) { img.src = RAW + 'img/' + name; return; }
+  pictures[name] ||= gh(PREP_REPO, 'contents/wiki-img/' + name, { raw: true }).then(async r => { if (!r.ok) throw 0; return URL.createObjectURL(await r.blob()); });
+  pictures[name].then(u => img.src = u, () => { delete pictures[name]; img.alt = 'The picture didn’t load'; });
+}
+const INLINE = /`([^`]+)`|!\[([^\]]*)\]\(([^)\s]+)\)|\[\[([^\[\]|]+)(?:\|([^\[\]]+))?\]\]|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*(?=\S)(.+?)\*\*(?!\*)|\*(?=\S)(.+?)\*|~~(?=\S)(.+?)~~|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/;
+function inline(to, text) {
+  for (let m; (m = INLINE.exec(text)); text = text.slice(m.index + m[0].length)) {
+    to.append(text.slice(0, m.index));
+    if (m[1]) to.append(el('code', '', m[1]));
+    else if (m[3]) {
+      const img = el('img'), own = m[3].match(/^img:([0-9a-f]{64}\.\w+)$/);
+      img.alt = m[2]; img.loading = 'lazy';
+      if (own) setPicture(img, own[1]);
+      else if (/^https?:\/\//.test(m[3])) { img.referrerPolicy = 'no-referrer'; img.src = m[3]; }
+      to.append(img);
+    } else if (m[4]) {
+      const id = m[4].match(/^#(\w+)$/)?.[1], p = id ? byId(id) : byTitle(m[4]), label = m[5] || m[4];
+      if (!p && !editor) inline(to, label);
+      else {
+        const a = el('a', !p ? 'missing' : editor && !p.pub ? 'draft' : '');
+        inline(a, label);
+        a.href = p ? '#/' + p.id : '#/new/' + encodeURIComponent(m[4].trim());
+        if (editor && !p?.pub) a.title = p ? 'A draft: visitors see only the words' : 'No such page yet: press to write it';
+        to.append(a);
+      }
+    } else if (m[7] || m[11]) {
+      const a = el('a');
+      a.href = m[7] || m[11]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      m[7] ? inline(a, m[6]) : a.append(m[11]);
+      to.append(a);
+    } else {
+      const e = el(m[8] ? 'strong' : m[9] ? 'em' : 's');
+      inline(e, m[8] || m[9] || m[10]);
+      to.append(e);
+    }
+  }
+  to.append(text);
+}
+const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+function render(to, text) {
+  const lines = text.replace(/\r/g, '').split('\n');
+  const add = (tag, words) => { const e = el(tag); e.dir = 'auto'; if (words != null) inline(e, words); to.append(e); return e; };
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i];
+    let m;
+    if (!l.trim()) i++;
+    else if (/^```/.test(l)) {
+      const code = [];
+      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) code.push(lines[i]);
+      i++;
+      add('pre').textContent = code.join('\n');
+    } else if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { add('h' + Math.min(4, m[1].length + 1), m[2]); i++; }
+    else if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { to.append(el('hr')); i++; }
+    else if (/^>/.test(l)) {
+      const quote = [];
+      for (; i < lines.length && /^>/.test(lines[i]); i++) quote.push(lines[i].replace(/^> ?/, ''));
+      render(add('blockquote'), quote.join('\n'));
+    } else if (ITEM.test(l)) {
+      const open = [];   // the lists we are inside of, the outer one first
+      for (; i < lines.length && (m = lines[i].match(ITEM)); i++) {
+        const depth = m[1].replace(/\t/g, '  ').length;
+        while (open.length > 1 && depth < open.at(-1).depth) open.pop();
+        if (!open.length || depth > open.at(-1).depth + 1) {
+          const list = el(/\d/.test(m[2]) ? 'ol' : 'ul');
+          list.dir = 'auto';
+          if (list.tagName === 'OL') list.start = parseInt(m[2]);
+          (open.at(-1)?.list.lastElementChild || to).append(list);
+          open.push({ depth, list });
+        }
+        const li = el('li');
+        li.dir = 'auto';
+        inline(li, m[3]);
+        open.at(-1).list.append(li);
+      }
+    } else if (l.includes('|') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1] || '')) {
+      const wide = el('div', 'wide'), table = el('table'), row = (line, tag) => { const tr = el('tr'); for (const c of cells(line)) { const e = el(tag); e.dir = 'auto'; inline(e, c); tr.append(e); } table.append(tr); };
+      table.dir = 'auto';
+      row(l, 'th');
+      for (i += 2; i < lines.length && lines[i].includes('|'); i++) row(lines[i], 'td');
+      wide.append(table);
+      to.append(wide);
+    } else {
+      const p = add('p');
+      for (let first = true; i < lines.length && lines[i].trim() && (first || !/^(#{1,4}\s|>|```)/.test(lines[i]) && !ITEM.test(lines[i])); i++, first = false) {
+        if (!first) p.append(el('br'));   // a new line stays a new line, like in a chat
+        inline(p, lines[i]);
+      }
+    }
+  }
+}
+
+/* ═════════════════════ WHAT IS ON THE SCREEN ═════════════════════ */
+function note(text, bad, action, fn) {
+  const n = $('note');
+  n.hidden = !text;
+  n.className = bad ? 'bad' : '';
+  n.replaceChildren(el('span', '', text || ''));
+  if (action) n.append(button(action, '', fn));
+}
+const changed = p => p.pub && (p.pub.title !== p.title || p.pub.cat !== p.cat || p.pub.body !== p.body);
+const stateOf = p => !p.pub ? 'Draft: only you see it' : changed(p) ? 'Published, but your last changes aren’t' : 'Published';
+function groups(pages) {   // [[category, pages]], by name, the ones without a category last
+  const by = {};
+  for (const p of pages) (by[p.cat || ''] ||= []).push(p);
+  return Object.entries(by).sort(([a], [b]) => !a - !b || a.localeCompare(b)).map(([c, ps]) => [c || (Object.keys(by).length > 1 ? 'Other' : 'Pages'), ps.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))]);
+}
+function drawSide() {
+  const q = norm($('find').value), now = route().id;
+  const hits = doc.pages.filter(p => p.id !== FRONT && (!q || norm(p.title + ' ' + (p.cat || '') + ' ' + p.body).includes(q)));
+  $('brand').textContent = byId(FRONT)?.title || 'Wiki';
+  $('list').replaceChildren(...groups(hits).flatMap(([cat, pages]) => {
+    const h = el('h2', '', cat);
+    h.dir = 'auto';
+    return [h, ...pages.map(p => {
+      const a = el('a', p.id === now ? 'on' : '', p.title);
+      a.href = '#/' + p.id; a.dir = 'auto';
+      if (editor && (!p.pub || changed(p))) a.append(el('small', '', p.pub ? 'changed' : 'draft'));
+      return a;
+    })];
+  }));
+  if (!hits.length) $('list').append(el('div', 'none', q ? 'Nothing found' : 'No pages yet'));
+}
+function route() {   // #/  #/ID  #/ID/edit  #/new  #/new/TITLE
+  const [a = '', b = ''] = location.hash.replace(/^#\/?/, '').split('/');
+  let title = '';
+  try { title = decodeURIComponent(b); } catch {}
+  if (a === 'new') return { id: 'new', edit: true, title };
+  return { id: a || FRONT, edit: b === 'edit' };
+}
+function draw() {
+  const r = route(), p = byId(r.id);
+  document.body.classList.remove('pages');
+  $('pagesBtn').setAttribute('aria-expanded', false);
+  drawSide();
+  const name = byId(FRONT)?.title || 'Wiki';
+  document.title = r.edit && editor ? `Writing · ${name}` : p && p.id !== FRONT ? `${p.title} · ${name}` : name;
+  if (r.edit && editor) return drawEdit(r, p);
+  const page = $('page'), sheet = el('article', 'sheet');
+  page.replaceChildren();
+  if (editor && (p || r.id === FRONT)) page.append(actions(p));
+  page.append(sheet);
+  if (p) {
+    const h = el('h1', '', p.title), cat = el('div', 'cat', p.cat || '');
+    h.dir = cat.dir = 'auto';
+    sheet.append(h, cat);
+    render(sheet, p.body);
+  } else if (r.id !== FRONT) {
+    sheet.append(el('h1', '', 'This page isn’t here'), el('p', 'cat', 'It may have been taken off the wiki.'));
+  } else sheet.append(el('h1', '', 'Wiki'), el('p', 'cat', doc.pages.length ? '' : editor ? 'Nothing written yet. Press New page to begin.' : 'Nothing has been published yet.'));
+  if (r.id === FRONT) {
+    const index = el('div', 'index');
+    for (const [cat, pages] of groups(doc.pages.filter(x => x.id !== FRONT))) {
+      const box = el('div'), ul = el('ul'), h = el('h2', '', cat);
+      box.dir = 'auto';
+      for (const x of pages) { const li = el('li'), a = el('a', editor && !x.pub ? 'draft' : '', x.title); li.dir = 'auto'; a.href = '#/' + x.id; li.append(a); ul.append(li); }
+      box.append(h, ul);
+      index.append(box);
+    }
+    sheet.append(index);
+  }
+}
+
+/* ═════════════════════ WRITING ═════════════════════ */
+let working = false;
+async function work(text, fn) {   // one thing at a time, and say how it went
+  if (working) return;
+  working = true;
+  const off = [...document.querySelectorAll('#page button,#newBtn')];
+  off.forEach(b => b.disabled = true);
+  note(text);
+  try { await fn(); } catch (e) {
+    note(e.name === 'TypeError' ? 'No internet. What you wrote stays on this device, try again when it’s back.' : e.message, true);
+  } finally { working = false; off.forEach(b => b.disabled = false); }
+}
+async function toPublic(done) {   // the private copy is saved by now; bring the public one in line
+  try { await pushPublic(); note(done); }
+  catch (e) { note((e.name === 'TypeError' ? 'No internet.' : e.message) + ' Until then visitors see the wiki as it was.', true, 'Try again', () => work('Updating the public wiki…', () => toPublic(done))); }
+}
+const LIVE = 'Visitors see it within about five minutes.';
+const mustBe = (d, id) => d.pages.find(p => p.id === id) || (() => { throw fail('This page was deleted on another device.'); })();
+const publish = p => p.pub = { title: p.title, cat: p.cat, body: p.body, at: Date.now() };
+
+function actions(p) {
+  const box = el('div', 'acts');
+  if (!p) {
+    box.append(el('span', 'state', 'The front page has no text of its own yet'), button('Write the front page', '', () => location.hash = `#/${FRONT}/edit`));
+    return box;
+  }
+  box.append(el('span', 'state', stateOf(p)), button('Edit', '', () => location.hash = `#/${p.id}/edit`));
+  const rev = p.rev;
+  if (!p.pub || changed(p)) box.append(button(p.pub ? 'Publish the changes' : 'Publish', 'primary', () => work('Publishing…', async () => {
+    await commit(d => {
+      const x = mustBe(d, p.id);
+      if (x.rev !== rev) throw fail('This page was changed on another device. Reload to see it before publishing.');
+      publish(x);
+    });
+    draw();
+    await toPublic(`Published. ${LIVE}`);
+  })));
+  if (p.pub) box.append(button('Unpublish', '', () => confirm(`Take “${p.title}” off the public wiki? You keep it as a draft.`) && work('Taking it off…', async () => {
+    await commit(d => mustBe(d, p.id).pub = null);
+    draw();
+    await toPublic('It’s a draft again. It disappears for visitors within about five minutes.');
+  })));
+  box.append(button('Delete', 'danger', () => confirm(`Delete “${p.title}”? It can’t be brought back from here.`) && work('Deleting…', async () => {
+    await commit(d => d.pages = d.pages.filter(x => x.id !== p.id));
+    localStorage.removeItem('dm-wiki-edit:' + p.id);
+    location.hash = '#/';
+    draw();
+    p.pub ? await toPublic('Deleted. It disappears for visitors within about five minutes.') : note('Deleted.');
+  })));
+  return box;
+}
+
+function drawEdit(r, p) {
+  const slot = 'dm-wiki-edit:' + r.id;   // every keystroke is kept here until it is saved, so a closed tab loses nothing
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(slot)); } catch {}
+  const start = { title: p?.title ?? (r.id === FRONT ? 'Wiki' : ''), cat: p?.cat || '', body: p?.body || '', rev: p?.rev || 0 };
+  if (r.title && r.title !== kept?.title) { start.title = r.title; if (r.id === 'new') kept = null; }
+  const v = { ...start, ...kept };
+
+  const box = el('div', 'edit'), title = el('input'), cat = el('input'), body = el('textarea'), view = el('div', 'sheet'), cats = el('datalist');
+  const label = (text, field) => { const l = el('label', '', text); l.append(field); return l; };
+  title.value = v.title; cat.value = v.cat; body.value = v.body;
+  title.id = 'title'; body.id = 'body'; cats.id = 'cats';
+  title.maxLength = 120; cat.maxLength = 60;
+  cat.setAttribute('list', 'cats');
+  cat.placeholder = 'Places, People, Gods…';
+  body.placeholder = 'Write here. [[Another page]] makes a link to it.';
+  body.setAttribute('aria-label', 'Text');
+  title.dir = cat.dir = body.dir = 'auto';
+  for (const c of new Set(doc.pages.map(x => x.cat).filter(Boolean))) { const o = el('option'); o.value = c; cats.append(o); }
+
+  const show = () => { view.replaceChildren(); render(view, body.value); if (!body.value.trim()) view.append(el('p', 'quiet', 'How it will look')); };
+  const keep = () => { try { localStorage.setItem(slot, JSON.stringify({ title: title.value, cat: cat.value, body: body.value, rev: v.rev })); } catch {} };
+  let timer = 0;
+  for (const f of [title, cat, body]) f.oninput = () => { keep(); clearTimeout(timer); timer = setTimeout(show, 150); };
+
+  const put = (text, from, to, selFrom, selTo) => {   // through the browser's own typing, so Ctrl+Z still works
+    body.focus();
+    body.setSelectionRange(from, to);
+    if (!document.execCommand('insertText', false, text)) { body.setRangeText(text, from, to, 'end'); body.oninput(); }
+    if (selFrom != null) body.setSelectionRange(selFrom, selTo);
+  };
+  const wrap = (a, b, sample) => { const s = body.selectionStart, e = body.selectionEnd, t = body.value.slice(s, e) || sample; put(a + t + b, s, e, s + a.length, s + a.length + t.length); };
+  const lead = mark => {   // at the start of every line that is selected
+    const s = body.value.lastIndexOf('\n', body.selectionStart - 1) + 1;
+    let e = body.value.indexOf('\n', body.selectionEnd);
+    if (e < 0) e = body.value.length;
+    put(body.value.slice(s, e).split('\n').map(l => mark + l).join('\n'), s, e);
+  };
+  const bar = el('div', 'bar');
+  bar.append(button('Bold', '', () => wrap('**', '**', 'bold')), button('Italic', '', () => wrap('*', '*', 'italic')), button('Heading', '', () => lead('## ')),
+    button('List', '', () => lead('- ')), button('Quote', '', () => lead('> ')), button('Link to a page', '', () => wrap('[[', ']]', 'Page title')),
+    button('Picture', '', () => {
+      const at = body.selectionEnd;
+      $('picture').value = '';
+      $('picture').onchange = () => $('picture').files[0] && work('Adding the picture…', async () => {
+        const name = await addPicture($('picture').files[0]);
+        put(`\n![](img:${name})\n`, at, at);
+        note('');
+      });
+      $('picture').click();
+    }));
+
+  const save = publishToo => work(publishToo ? 'Publishing…' : 'Saving…', async () => {
+    const name = title.value.replace(/[\[\]|]/g, '').replace(/^#+/, '').trim().replace(/\s+/g, ' ');
+    if (!name) { title.focus(); throw fail('The page needs a title.'); }
+    const same = byTitle(name);
+    if (same && same.id !== p?.id && norm(same.title) === norm(name)) throw fail(`There is already a page called “${same.title}”.`);
+    const id = p?.id || (r.id !== 'new' ? r.id : [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join(''));
+    const write = force => commit(d => {
+      let x = d.pages.find(y => y.id === id);
+      if (!force && (x?.rev || 0) !== v.rev) throw fail('', 'clash');
+      if (!x) d.pages.push(x = { id, pub: null, rev: v.rev });
+      if (x.title && norm(x.title) !== norm(name)) x.aka = [...new Set([...(x.aka || []), x.title])];
+      Object.assign(x, { title: name, cat: cat.value.trim(), body: body.value, rev: x.rev + 1, at: Date.now() });
+      if (publishToo) publish(x);
+    });
+    try { await write(false); } catch (e) {
+      if (e.kind !== 'clash') throw e;
+      if (!confirm('This page was changed on another device since you opened it. Replace that with what you wrote here?')) return note('Not saved. What you wrote stays here on this device.');
+      await write(true);
+    }
+    clearTimeout(timer);
+    localStorage.removeItem(slot);
+    history.replaceState(null, '', '#/' + (id === FRONT ? '' : id));
+    draw();
+    scrollTo(0, 0);
+    if (publishToo) await toPublic(`Published. ${LIVE}`);
+    else note(byId(id).pub ? 'Saved. Visitors still see the version you published before.' : 'Saved as a draft. Only you see it.');
+  });
+  const acts = el('div', 'acts');
+  acts.append(el('span', 'state', p ? stateOf(p) : 'A new page'),
+    button('Cancel', '', () => {
+      const now = { title: title.value, cat: cat.value, body: body.value };
+      if (['title', 'cat', 'body'].some(k => now[k] !== start[k]) && !confirm('Drop what you changed?')) return;
+      localStorage.removeItem(slot);
+      note('');
+      location.hash = '#/' + (p && p.id !== FRONT ? p.id : '');
+    }), button('Save draft', '', () => save(false)), button('Publish', 'primary', () => save(true)));
+
+  const two = el('div', 'two'), panes = el('div', 'panes');
+  two.append(label(r.id === FRONT ? 'Name of the wiki' : 'Title', title));
+  if (r.id !== FRONT) two.append(label('Category', cat));
+  panes.append(body, view);
+  box.append(acts, two, cats, bar, panes);
+  $('page').replaceChildren(box);
+  show();
+  if (kept && ['title', 'cat', 'body'].some(k => kept[k] !== start[k])) note('This is what you were writing and hadn’t saved yet.');
+  (title.value ? body : title).focus();
+}
+
+async function addPicture(file) {   // made smaller first; drawing it again also drops the place and time a phone writes into photos
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { throw fail('That file isn’t a picture this browser can open.'); }
+  const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height)), cv = el('canvas');
+  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  const as = type => new Promise(res => cv.toBlob(res, type, .86));
+  let blob = await as('image/webp');
+  if (blob?.type !== 'image/webp') blob = await as('image/jpeg');   // Safari can't write webp
+  const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const name = `${sum}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  for (let i = 0; ; i++) {
+    const r = await putFile(PREP_REPO, 'wiki-img/' + name, 'Add a picture to the wiki', blob);
+    if (r.ok || r.status === 422) break;   // 422: it is there already
+    if (r.status !== 409 || i === 3) throw fail(`GitHub didn’t take the picture (${r.status}).`);
+    await new Promise(res => setTimeout(res, 700 * (i + 1)));
+  }
+  pictures[name] = Promise.resolve(URL.createObjectURL(blob));
+  return name;
+}
+
+/* ═════════════════════ START ═════════════════════ */
+$('find').oninput = drawSide;
+$('pagesBtn').onclick = () => $('pagesBtn').setAttribute('aria-expanded', document.body.classList.toggle('pages'));
+$('newBtn').onclick = () => location.hash = '#/new';
+addEventListener('hashchange', () => { if (!working) note(''); draw(); scrollTo(0, 0); });
+
+async function start() {
+  let trouble = '';
+  if (key) try {
+    doc = (await loadPrivate()).doc;
+    editor = true;
+  } catch (e) {
+    trouble = e.kind === 'key' ? 'Your DM link doesn’t work any more, so you can only read. Ask for a new one.' : 'GitHub didn’t answer, so for now you can only read. Reload to try again.';
+  }
+  if (!editor) try { doc = await loadPublic(); } catch (e) {
+    return note(e.name === 'TypeError' ? 'The wiki didn’t load. Is the internet working?' : e.message, true, 'Try again', () => location.reload());
+  }
+  $('newBtn').hidden = !editor;
+  $('panelBtn').hidden = !editor || LOCAL;   // on the laptop DM Screen has its own window
+  draw();
+  if (trouble) note(trouble, true);
+  else if (!key && LOCAL) note('To write here, link this laptop first: in DM Screen press Phone.');
+  if (editor) try {   // did the last publishing get through?
+    if ((await getFile(WIKI_REPO, 'wiki/wiki.json')).text !== JSON.stringify(publicDoc()) && doc.pages.some(p => p.pub) && !working)
+      note('The public wiki isn’t up to date with what you published.', true, 'Update it', () => work('Updating the public wiki…', () => toPublic(`Updated. ${LIVE}`)));
+  } catch {}
+}
+start();
+</script>
+</body>
+</html>

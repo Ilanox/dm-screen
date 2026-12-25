@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DM Screen</title>
 <link rel="icon" href="icon.png">
+<script>
+// The published page is only for whoever has the DM's link. Everybody else came for the wiki.
+if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !localStorage.getItem('dm-prep-key') && !/^#prep=./.test(location.hash)) {
+  document.documentElement.style.display = 'none';
+  location.replace('wiki/');
+}
+</script>
 <style>
 @font-face{font-family:Cinzel;src:url(fonts/cinzel.woff2)}
 @font-face{font-family:"EB Garamond";src:url(fonts/garamond.woff2)}
@@ -336,7 +343,7 @@ body.prep #previewOff,body.prep #castBtn,body.prep #openDisplay,body.prep #statu
   body:not(.display){display:block;overflow:visible}
   header{flex-wrap:wrap;gap:10px;padding:10px 14px;position:sticky;top:0;z-index:20}
   .keys,.spacer{display:none}
-  #prepState{max-width:none;flex:1;white-space:normal}
+  #prepState{max-width:none;flex:1;white-space:normal;order:1}
   main{display:flex;flex-direction:column}
   #center{order:-1;min-height:55vh}
   .col{overflow:visible;padding:16px}
@@ -392,6 +399,7 @@ body.kb .layer img,body.kb .layer canvas{animation:kb 42s ease-in-out infinite a
   <span class="spacer"></span>
   <span class="keys"><b>1–9</b> scene · <b>B</b> blackout · <b>T</b> next turn · <b>Space</b> video · <b>M</b> music · <b>D</b> day/night · <b>C</b> cast</span>
   <button id="remoteBtn" title="Everything you press here happens on the laptop at the table">Control the table</button>
+  <button id="wikiBtn" title="The campaign’s wiki: write and publish pages">Wiki</button>
   <button id="phoneBtn" title="Let the DM prepare on a phone">Phone</button>
   <button id="openDisplay" title="For a second monitor or HDMI">Open window</button>
   <button class="primary" id="castBtn">Cast</button>
@@ -889,7 +897,7 @@ const Prep = (() => {
      pressed. Both run this same page on the same prep, so "the third button in #atmoBtns" means the same on both,
      and one seed per press makes dice and new ids come out the same on both.
      The two find each other through the repository (live/offer.json and live/answer.json), then talk directly. */
-  const live = { pc: null, dc: null, on: false, timer: 0, tag: '', rng: null };
+  const live = { pc: null, dc: null, relay: null, on: false, timer: 0, pulse: 0, wait: 0, heard: 0, tag: '', rng: null };
   const realRandom = crypto.getRandomValues.bind(crypto), realId = crypto.randomUUID.bind(crypto);
   function seed(n) {   // until this turn of the page is over, chance comes from n
     let a = n >>> 0;
@@ -909,7 +917,7 @@ const Prep = (() => {
     }
     return null;
   }
-  const NOT_MIRRORED = '#remoteBtn,#phoneDlg,#prepBar,#browse,#muAdd,#muGet,input[type=file]';
+  const NOT_MIRRORED = '#remoteBtn,#wikiBtn,#phoneDlg,#prepBar,#browse,#muAdd,#muGet,input[type=file]';
   function watchPresses() {   // on the phone
     let now = null;   // the press being handled, with what its confirm and prompt questions were answered
     const ask = { confirm: window.confirm.bind(window), prompt: window.prompt.bind(window) };
@@ -929,7 +937,6 @@ const Prep = (() => {
     document.addEventListener('focusout', e => { if (field(e.target)) tell(e, { e: 'blur' }); }, true);
   }
   function press(m) {   // on the laptop: do what was pressed on the phone
-    if (m.status != null) return;
     const t = m.path && document.querySelector(m.path);
     if (!t) return;
     const answers = m.answers || [], real = { confirm: window.confirm, prompt: window.prompt };
@@ -945,6 +952,66 @@ const Prep = (() => {
       else if (m.e === 'blur') t.dispatchEvent(new FocusEvent('blur'));
     } finally { Object.assign(window, real); }
   }
+  /* When the two can't reach each other directly (a phone that is the hotspot, or on mobile data behind the
+     carrier), they talk through public MQTT brokers instead. Everything is sealed with a key made from the link's
+     key and this attempt's number, so a broker only ever sees noise on a topic nobody can guess. All brokers that
+     answer are used at once and the copies are told apart by their number. */
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  async function openRelay(id, me) {   // me: 'p' on the phone, 't' at the table
+    const utf = new TextEncoder(), seedBytes = await crypto.subtle.digest('SHA-256', utf.encode(`${key}/relay/${id}`));
+    const secret = await crypto.subtle.importKey('raw', seedBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const room = 'dmscreen/' + await sha(utf.encode(`${key}/room/${id}`)), mine = `${room}/${me}`, theirs = `${room}/${me === 'p' ? 't' : 'p'}`;
+    const str = t => { const b = utf.encode(t); return [b.length >> 8, b.length & 255, ...b]; };
+    const packet = (type, body) => { const len = []; let n = body.length; do { const d = n % 128; n = Math.floor(n / 128); len.push(n ? d | 128 : d); } while (n); return new Uint8Array([type, ...len, ...body]); };
+    const socks = [];
+    let sent = 0, got = -1, out = Promise.resolve(), into = Promise.resolve(), closed = false;
+    const relay = {
+      readyState: 'open', onmessage: null, onclose: null,
+      send(text) {   // one after the other, so they leave in the order they were pressed
+        out = out.then(async () => {
+          const iv = realRandom(new Uint8Array(12)), n = sent++;
+          const box = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, secret, utf.encode(JSON.stringify([n, text]))));
+          const p = packet(0x30, [...str(mine), ...iv, ...box]);
+          for (const ws of socks) if (ws.readyState === 1 && ws.ready) ws.send(p);
+        }).catch(() => {});
+      },
+      close() { closed = true; relay.readyState = 'closed'; clearInterval(beat); for (const ws of socks) try { ws.close(); } catch {} }
+    };
+    const beat = setInterval(() => { for (const ws of socks) if (ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0])); }, 25000);
+    const take = bytes => {
+      into = into.then(async () => {
+        const [n, text] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, secret, bytes.slice(12))));
+        if (n <= got) return;   // the same message, come through another broker
+        got = n;
+        relay.onmessage?.({ data: text });
+      }).catch(() => {});
+    };
+    for (const url of BROKERS) {
+      let ws;
+      try { ws = new WebSocket(url, 'mqtt'); } catch { continue; }
+      ws.binaryType = 'arraybuffer';
+      let buf = new Uint8Array(0);
+      ws.onopen = () => ws.send(packet(0x10, [...str('MQTT'), 4, 2, 0, 60, ...str('dm' + realId().slice(0, 18))]));
+      ws.onmessage = e => {
+        buf = new Uint8Array([...buf, ...new Uint8Array(e.data)]);
+        for (;;) {   // a packet: its kind, its length in up to four bytes, then that many bytes
+          let len = 0, i = 1, shift = 0;
+          for (;; i++) { if (i >= buf.length) return; len += (buf[i] & 127) << shift; shift += 7; if (!(buf[i] & 128)) break; }
+          const start = i + 1;
+          if (buf.length < start + len) return;
+          const kind = buf[0] & 0xf0, body = buf.slice(start, start + len);
+          buf = buf.slice(start + len);
+          if (kind === 0x20) ws.send(packet(0x82, [0, 1, ...str(theirs), 0]));
+          else if (kind === 0x90) ws.ready = true;
+          else if (kind === 0x30) take(body.slice(2 + (body[0] << 8 | body[1])));
+        }
+      };
+      ws.onclose = () => { if (!closed && socks.every(x => x.readyState > 1)) { relay.readyState = 'closed'; relay.onclose?.(); } };
+      socks.push(ws);
+    }
+    return relay;
+  }
+
   async function file(path, tag) {   // a small file in the repository, or null when it isn't there or didn't change
     const r = await gh('contents/' + path, { wait: 8000, headers: tag ? { 'If-None-Match': tag } : {} });
     if (!r.ok) return null;
@@ -962,7 +1029,7 @@ const Prep = (() => {
   }
   function line() {
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });   // tells each side its address as the internet sees it, for a phone on mobile data
-    pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && live.pc === pc) hangUp(); };
+    pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && live.pc === pc && live.on && live.dc !== live.relay) hangUp(); };
     return live.pc = pc;
   }
   const gathered = pc => new Promise(res => {
@@ -972,9 +1039,11 @@ const Prep = (() => {
   });
   function hangUp(quiet) {
     const was = live.on;
-    try { live.dc?.close(); live.pc?.close(); } catch {}
-    Object.assign(live, { pc: null, dc: null, on: false });
-    clearInterval(live.timer);
+    try { if (was && live.dc?.readyState === 'open') live.dc.send(JSON.stringify({ bye: 1 })); } catch {}
+    const old = [live.dc, live.pc, live.relay];
+    Object.assign(live, { pc: null, dc: null, relay: null, on: false, wait: 0 });
+    setTimeout(() => { for (const x of old) try { x?.close(); } catch {} }, 300);   // after the goodbye has left
+    clearInterval(live.timer); clearInterval(live.pulse); clearTimeout(live.wait);
     if (ON_PHONE) {
       window.REMOTE = false;
       document.body.classList.remove('remote');
@@ -993,20 +1062,41 @@ const Prep = (() => {
       if (mem.dirty || !mem.sha) await send();
       if (mem.dirty) throw new Error('The prep has to be saved before the table can follow it.');
       show('Looking for the table…');
-      const pc = line(), dc = live.dc = pc.createDataChannel('dm');
-      dc.onopen = () => {
+      const pc = line(), dc = pc.createDataChannel('dm'), id = Date.now();
+      const through = (ch, how) => {   // from now on this is the way to the table
+        if (live.on || live.pc !== pc) return;
+        live.dc = ch;
         live.on = true;
+        live.heard = Date.now();
         window.REMOTE = true;   // the music plays at the table, not here
         document.body.classList.add('remote');
         btn.textContent = 'Let go of the table';
         btn.disabled = false;
-        show('You control the table');
+        show('You control the table' + how);
+        ch.onmessage = e => {
+          try {
+            const m = JSON.parse(e.data);
+            live.heard = Date.now();
+            if (m.bye) hangUp();
+            else if (m.status != null) show(`You control the table${how} · ${m.status}`);
+          } catch {}
+        };
+        ch.onclose = () => live.dc === ch && hangUp();
+        live.pulse = setInterval(() => {   // each side hears from the other every few seconds, or it is gone
+          if (ch.readyState === 'open') ch.send(JSON.stringify({ hb: 1 }));
+          if (Date.now() - live.heard > 25000) hangUp();
+        }, 5000);
       };
-      dc.onmessage = e => { try { const m = JSON.parse(e.data); if (m.status != null) show('You control the table · ' + m.status); } catch {} };
-      dc.onclose = () => live.dc === dc && hangUp();
+      dc.onopen = () => { through(dc, ''); if (live.dc === dc) { live.relay?.close(); live.relay = null; } };
+      const relay = live.relay = await openRelay(id, 'p');
+      const knock = setInterval(() => live.pc === pc && !live.on ? relay.send(JSON.stringify({ hello: 1 })) : clearInterval(knock), 1500);
+      relay.onmessage = e => {
+        try { if (!JSON.parse(e.data).hello || live.wait || live.on) return; } catch { return; }
+        // the table is there on the relay; the direct way is quicker, so it gets a few seconds first
+        live.wait = setTimeout(() => { if (live.pc === pc && !live.on) { relay.send(JSON.stringify({ use: 'relay' })); through(relay, ' (through the relay)'); } }, 6000);
+      };
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
-      const id = Date.now();
       await leave('live/offer.json', { id, sdp: pc.localDescription.sdp, sha: mem.sha });
       for (let i = 0; i < 45 && live.pc === pc && !live.on; i++) {
         await new Promise(res => setTimeout(res, 2000));
@@ -1014,7 +1104,7 @@ const Prep = (() => {
         if (a?.data.id === id) {
           await pc.setRemoteDescription({ type: 'answer', sdp: a.data.sdp });
           show('Found the table, connecting…');
-          setTimeout(() => { if (live.pc === pc && !live.on) { hangUp(true); show('The table answered, but the phone couldn’t reach the laptop. Put both on the same Wi-Fi or hotspot and try again.', true); } }, 20000);
+          setTimeout(() => { if (live.pc === pc && !live.on) { hangUp(true); show('The table answered, but no way through was found, not even the relay. Is the internet working on both?', true); } }, 30000);
           break;
         }
         if (i === 44) throw new Error('The table didn’t answer. DM Screen has to be open on the laptop, with the Phone link set up.');
@@ -1040,15 +1130,33 @@ const Prep = (() => {
       }
       localStorage.setItem('dm-prep-offer', id);
       const pc = line();
-      pc.ondatachannel = e => {
-        const dc = live.dc = e.channel;
-        dc.onopen = () => {
-          live.on = true;
-          show('The phone controls this screen');
-          live.timer = setInterval(() => dc.readyState === 'open' && dc.send(JSON.stringify({ status: $('status').textContent })), 2000);
+      const through = (ch, how) => {   // from now on the phone's presses come this way
+        if (live.on || live.pc !== pc) return;
+        live.dc = ch;
+        live.on = true;
+        live.heard = Date.now();
+        show('The phone controls this screen' + how);
+        ch.onmessage = ev => {
+          try {
+            const m = JSON.parse(ev.data);
+            live.heard = Date.now();
+            if (m.bye) hangUp(); else if (m.path) press(m);
+          } catch {}
         };
-        dc.onmessage = ev => { try { press(JSON.parse(ev.data)); } catch {} };
-        dc.onclose = () => live.dc === dc && hangUp();
+        ch.onclose = () => live.dc === ch && hangUp();
+        live.timer = setInterval(() => {
+          if (ch.readyState === 'open') ch.send(JSON.stringify({ status: $('status').textContent }));
+          if (Date.now() - live.heard > 25000) hangUp();
+        }, 2000);
+      };
+      pc.ondatachannel = e => { e.channel.onopen = () => { through(e.channel, ''); if (live.dc === e.channel) { live.relay?.close(); live.relay = null; } }; };
+      const relay = live.relay = await openRelay(id, 't');
+      relay.onmessage = ev => {
+        try {
+          const m = JSON.parse(ev.data);
+          if (m.hello) relay.send(JSON.stringify({ hello: 1 }));
+          else if (m.use) through(relay, ' (through the relay)');
+        } catch {}
       };
       await pc.setRemoteDescription({ type: 'offer', sdp });
       await pc.setLocalDescription(await pc.createAnswer());
@@ -1061,7 +1169,7 @@ const Prep = (() => {
         mine = mine.replace(/^a=candidate:.* [\w-]+\.local .*\r?\n/gm, l => l + addrs.map(a => l.replace(/[\w-]+\.local/, a)).join(''));
       } catch {}
       await leave('live/answer.json', { id, sdp: mine });
-      setTimeout(() => { if (live.pc === pc && !live.on) hangUp(); }, 40000);   // the phone never came
+      setTimeout(() => { if (live.pc === pc && !live.on) hangUp(); }, 60000);   // the phone never came
     } catch {}
   }
 
@@ -2856,6 +2964,7 @@ async function runControl() {
   $('hdrMusic').onclick = () => setTab('music');
 
   /* ── wiring: scenes ── */
+  $('wikiBtn').onclick = () => window.open('wiki/', 'dm-wiki');
   $('openDisplay').onclick = () => window.open(location.pathname + '?display', 'dm-display', 'popup,width=1280,height=720');
   $('add').onclick = async () => {
     const parsed = parseSource($('url').value);
