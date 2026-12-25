@@ -123,7 +123,7 @@ main{padding:26px 26px 90px;transition:margin .22s}
 .pic.left{float:left;margin:4px 28px 16px 0}
 .words .wide,.tableWrapper{overflow-x:auto}
 .words table{border-collapse:collapse;min-width:50%;font-size:18px}
-.words th,.words td{border:1px solid rgba(109,77,43,.45);padding:7px 13px;text-align:start;vertical-align:top;min-width:70px}
+.words th,.words td{border:1px solid rgba(109,77,43,.45);padding:7px 13px;text-align:start;vertical-align:top;min-width:70px;overflow-wrap:break-word}   /* whole words: a table too wide for the page scrolls */
 .words th{background:rgba(140,98,48,.2);font-weight:600}
 .words td p,.words th p{margin:0}
 .foot{clear:both;margin-top:34px;padding-top:14px;border-top:1px solid var(--rule);color:var(--ink2);font:14px var(--ui)}
@@ -358,6 +358,25 @@ async function getFile(repo, path) {   // { sha, text }, sha '' when it isn't th
   return { sha: j.sha, text: j.content ? unb64(j.content) : await (await gh(repo, 'contents/' + path, { raw: true })).text() };   // over 1 MB it comes without its content
 }
 const putFile = async (repo, path, message, blob, sha) => gh(repo, 'contents/' + path, { method: 'PUT', body: { message, content: await b64(blob), ...(sha ? { sha } : {}) } });
+
+/* Other sites' pages, which a browser may not read: the job in the private repo (github/fetch.yml) gets them.
+   Answers [{ url, at, html }] or, for one that failed, { url, status, error }. */
+async function fetchPages(urls, done = 0, all = urls.length) {
+  const id = newId(), ask = new Blob([JSON.stringify({ urls })]), many = all > 1 ? ` Pages ${done + 1} to ${done + urls.length} of ${all}.` : '';
+  note(`Getting it through GitHub, which takes about half a minute…${many}`);
+  for (let i = 0; ; i++) {
+    const r = await putFile(PREP_REPO, `fetch/${id}.json`, 'Fetch: ask', ask);
+    if (r.ok) break;
+    if (r.status !== 409 || i === 4) throw fail(`GitHub didn’t take the request (${r.status}). Try again in a moment.`);
+    await pause(i);
+  }
+  for (const end = Date.now() + 120000 + urls.length * 3000; Date.now() < end;) {
+    await new Promise(res => setTimeout(res, 2500));
+    const r = await gh(PREP_REPO, 'contents/answer.json?ref=fetched-' + id, { raw: true }).catch(() => null);   // a lost connection for a moment is no reason to stop
+    if (r?.ok) return (await r.json()).pages;
+  }
+  throw fail('GitHub didn’t bring the page in time. Try again in a few minutes.');
+}
 
 async function loadPrivate() {
   const f = await getFile(PREP_REPO, 'wiki.json');
@@ -802,8 +821,9 @@ function drawDrafts() {
 let imp = null, found = null, importing = false;   // found: what was read and is waiting for a yes
 const WHERE = [
   ['Fandom, or any wiki that looks like Wikipedia', 'Copy the address of a page and paste it above. The address of a category brings every page in it, and the address of the wiki’s front page brings the whole wiki (up to 500 pages).'],
+  ['Wikidot', 'Copy the address of a page and paste it above. You get that page and a list of every page it links to, so a contents page or the front page brings a whole wiki. It takes about half a minute.'],
   ['World Anvil', 'Open your world’s configuration, then “Tools & Advanced Actions”, and press “Export this World”. World Anvil keeps this for paying members. You get a zip: give it here as it is.'],
-  ['Kanka', 'In your campaign’s settings open Export and start one. The zip can be downloaded for two hours, and you can make one a day. Give the zip here. What only admins could see arrives marked “DM only”.'],
+  ['Kanka', 'For a public campaign you can paste the address of a page above. For everything, or a private one: in your campaign’s settings open Export and start one. The zip can be downloaded for two hours, and you can make one a day. Give the zip here. What only admins could see arrives marked “DM only”.'],
   ['LegendKeeper', 'Open the project menu, choose Export, and pick JSON or .lk. HTML works too, but JSON brings more. Secret blocks and hidden pages arrive marked “DM only”.'],
   ['Obsidian Portal', 'On the campaign’s dashboard open Settings, then Advanced, and press “Download Backup”. Give the zip here. Its backups don’t have the pictures in them.'],
   ['Obsidian, Notion and other notes', 'Obsidian: press “Choose a folder” and pick the vault. Notion: open the page’s menu, Export, “Markdown & CSV”, with subpages, and give the zip. Folders become categories.'],
@@ -827,10 +847,10 @@ function drawImport() {
   url.id = 'from'; url.type = 'url'; url.placeholder = 'https://….fandom.com/wiki/…'; url.setAttribute('aria-label', 'Address of the page or wiki');
   pics.type = 'checkbox';
   pick.append(pics, 'Show its pictures too (they stay on the other site)');
-  const get = () => url.value.trim() ? work('Looking at that wiki…', () => reader(m => m.readLink(url.value.trim(), { pictures: pics.checked }))) : url.focus();
+  const get = () => url.value.trim() ? work('Looking at that wiki…', () => reader(m => m.readLink(url.value.trim(), { pictures: pics.checked, fetchPages }))) : url.focus();
   url.onkeydown = e => { if (e.key === 'Enter') get(); };
   line.append(url, button('Look', 'primary', get));
-  a.append(el('h2', '', 'From an address'), el('p', '', 'For Fandom and other public wikis.'), line, pick);
+  a.append(el('h2', '', 'From an address'), el('p', '', 'For Fandom, Wikidot, public Kanka campaigns and most other public pages.'), line, pick);
   const drop = el('div', 'drop'), btns = el('div'), files = l => l.length && work('Reading it…', () => reader(m => m.readFiles([...l])));
   const choose = id => { const f = $(id); f.value = ''; f.onchange = () => files(f.files); f.click(); };
   btns.append(button('Choose a file', 'primary', () => choose('files')), button('Choose a folder', '', () => choose('folder')));
@@ -854,7 +874,7 @@ function drawFound() {
     if (p.dm) tags.push('DM only'); else if (p.secret?.length) tags.push('has secrets');
     if (here) tags.push('already here');
     if (p.empty) tags.push('empty');
-    return { title: p.title, icon: catIcon(p.cat), tags, right: p.cat, on: !here && !p.empty && !many };
+    return { title: p.title, icon: catIcon(p.cat), tags, right: p.cat, on: p.on ?? (!here && !p.empty && !many) };
   });
   const acts = el('div', 'acts'), said = el('span', 'state'), tell = () => said.textContent = `${count(t.picked().length)} ticked`;
   t.box.addEventListener('change', tell);
@@ -870,6 +890,7 @@ async function bringIn(chosen) {
   importing = true;
   try {
     const stop = e => { e.stop = true; throw e; };
+    await found.before?.(chosen);
     const { pages, failed, linked } = await imp.finish(chosen, found.pages, {
       newId, findPage: byTitle, say: t => note(t),
       getPicture: async src => {   // most sites only let their own pages copy a picture; the laptop's program can ask for it as well

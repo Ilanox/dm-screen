@@ -1,6 +1,7 @@
 /* Bringing pages in from other wikis. wiki.html loads this only when the DM presses Import.
 
-   readFiles(files) and readLink(address) both answer { from, notes, pages }. A page here is
+   readFiles(files) and readLink(address, env) both answer { from, notes, pages, before }; before(chosen), if there, has to run
+   before finish(). env: { pictures: yes or no, fetchPages(addresses): their HTML, through the job in github/fetch.yml }. A page here is
    { title, cat, keys, blocks | load(), secret, dm, empty }:
      blocks  the text in the same tree wiki.html keeps. Two things in it are not finished yet: a link to a page has
              attrs.ref (one of the target's keys) and a picture can have attrs.file (a function that gives the file)
@@ -268,7 +269,7 @@ const picFile = f => async () => new Blob([await f.bytes()], { type: 'image/' + 
 const link = href => isWeb(href) || /^mailto:/i.test(href) ? { type: 'link', attrs: { href } } : null;
 
 /* the names other sites use for the same shelves */
-const SHELF = { People: 'character characters person people npc npcs pc pcs individual individuals', Places: 'location locations place places settlement settlements geography building buildings landmark region regions', Items: 'item items object objects vehicle weapon weapons artifact artifacts', Quests: 'quest quests plot plots', Sessions: 'session sessions journal journals report reports adventurelog adventurelogs adventurelogpost post posts sessionreport' };
+const SHELF = { People: 'character characters person people npc npcs pc pcs individual individuals', Places: 'location locations place places settlement settlements geography building buildings landmark region regions', Items: 'item items object objects vehicle weapon weapons artifact artifacts', Quests: 'quest quests plot plots', Spells: 'spell spells', Monsters: 'monster monsters creature creatures bestiary', Sessions: 'session sessions journal journals report reports adventurelog adventurelogs adventurelogpost post posts sessionreport' };
 export function shelf(s) {
   const w = String(s || '').replace(/[-_\s]+/g, ' ').replace(/\s[0-9a-f]{32}$/, '').trim();
   if (!w || /^(note|notes|article|articles|wiki|wikipage|wikipages|page|pages|wiki page|wiki pages|main|world|html|json|generic|export|content|entries)$/i.test(w)) return '';
@@ -498,13 +499,89 @@ function ready(r) {
   return r;
 }
 
+/* ═════════ an address of a site that browsers may not read: its HTML comes through env.fetchPages ═════════ */
+/* where the text and its title are, for the sites worth knowing; the last one is for all the others */
+const LAYOUT = [
+  { is: d => d.querySelector('#page-content') && d.querySelector('.page-title,#page-title,#main-content,.main-content'), body: '#page-content', title: '#page-title,.page-title', drop: '.yui-nav,.page-rate-widget-box,.creditRate,.collapsible-block-folded,.collapsible-block-unfolded-link,.content-separator,.page-tags', cat: (d, u) => u.pathname.match(/^\/([^:/]+):/)?.[1] },   // Wikidot
+  { is: d => d.querySelector('.entity-content'), body: '.entity-content', title: '.entity-name', drop: '.word-count', cat: d => String(d.body.className).match(/kanka-entity-([a-z_]+)/)?.[1] },   // Kanka
+  { is: d => d.querySelector('#mw-content-text'), body: '#mw-content-text', title: '#firstHeading', drop: '' },
+  { is: () => true, body: 'article,main,[role=main],#content,.content', title: 'main h1,article h1,h1', drop: 'form,[role=navigation],[aria-hidden=true]' }
+];
+const hostKey = u => u.pathname.match(/\/entities\/(\d+)/) && /(^|\.)kanka\.io$/.test(u.hostname) ? 'kanka.io/' + u.pathname.match(/\/entities\/(\d+)/)[1] : u.hostname.replace(/^www\./, '') + decodeURI8(u.pathname).replace(/\/+$/, '') + u.search;
+function decodeURI8(s) { try { return decodeURIComponent(s); } catch { return s; } }
+const NOT_PAGES = /^\/(system|nav|admin|forum|user|search|include|template|component|theme)(:|\/|$)|\/(login|log-in|register|signup|sign-up|edit|history|logout)(\/|$)|\.(png|jpe?g|gif|webp|svg|pdf|zip|css|js|xml|mp3|mp4)$/i;
+
+function readPage(p, pictures) {   // one fetched page: { url, at, html }
+  const here = new URL(p.at || p.url), d = inert(p.html), lay = LAYOUT.find(l => l.is(d));
+  const parts = [...d.querySelectorAll(lay.body)].filter((e, _, all) => !all.some(o => o !== e && o.contains(e))), roots = parts.length ? parts : [d.body];
+  const h = d.querySelector(lay.title), whole = d.title.trim().replace(/\s+/g, ' ');
+  const title = (h?.textContent || d.querySelector('meta[property="og:title"]')?.content || whole).trim().replace(/\s+/g, ' ').slice(0, 120);
+  const site = whole.match(/\s[-|–—]\s([^|–—]{2,60})$/)?.[1].replace(/^.*\s-\s/, '') || here.hostname.replace(/^www\./, '');
+  const at = href => { try { const t = new URL(href, here); return /^https?:$/.test(t.protocol) ? t : null; } catch { return null; } };
+  const mine = t => t.hostname.replace(/^www\./, '') === here.hostname.replace(/^www\./, '');
+  const links = new Map();
+  const collect = root => { for (const a of root.querySelectorAll('a[href]')) {
+    const t = at(a.getAttribute('href')), name = a.textContent.trim().replace(/\s+/g, ' ');
+    if (!t || !mine(t) || /^(#|javascript:)/i.test(a.getAttribute('href')) || a.classList.contains('newpage') || NOT_PAGES.test(t.pathname) || /[?&](action|edit)=/.test(t.search)) continue;
+    if (/kanka\.io$/.test(t.hostname) && !/\/entities\/\d+\/?$/.test(t.pathname)) continue;
+    t.hash = '';
+    const k = hostKey(t);
+    if (k !== hostKey(here) && t.pathname !== '/' && !links.has(k)) links.set(k, { url: t.href, name });
+  } };
+  for (const r of roots) collect(r);
+  if (here.pathname === '/' || !links.size) for (const e of d.querySelectorAll('#side-bar,#top-bar,.side-bar,.top-bar')) collect(e);   // Wikidot's menus: the way into the whole wiki
+  h?.remove();
+  const ctx = {
+    link: href => { const t = /^#/.test(href) ? null : at(href); return !t ? null : mine(t) ? (hostKey(t) === hostKey(here) ? null : { type: 'page', attrs: { ref: 'url:' + hostKey(t) } }) : link(t.href); },
+    picture: (src, img) => { const t = pictures && !(+img.getAttribute('width') < 60 && img.getAttribute('width')) ? at(src) : null; return t && /^https?:/.test(t.href) && src ? { src: t.href } : null; }
+  };
+  const blocks = [];
+  for (const r of roots) {
+    for (const set of r.querySelectorAll('.yui-navset')) {   // tabs: each gets its name as a heading
+      const names = [...set.querySelectorAll(':scope > .yui-nav > li')].map(l => l.textContent.trim()), tabs = set.querySelectorAll(':scope > .yui-content > div');
+      tabs.forEach((t, i) => { if (names[i]) { const x = d.createElement('h2'); x.textContent = names[i]; t.prepend(x); } });
+    }
+    if (lay.drop) for (const e of r.querySelectorAll(lay.drop)) e.remove();
+    blocks.push(...fromHtml(r, ctx));
+  }
+  const rights = d.querySelector('a[rel~=license]')?.textContent.trim().replace(/\s+/g, ' ') || '', full = tidy(blocks);
+  if (full.length) full.push({ type: 'horizontalRule' }, para(text('From ', [{ type: 'italic' }]), text(title || 'a page', [{ type: 'italic' }, link(here.href)]), text(` on ${site}${rights ? `, shared under the ${rights}` : ''}. Changed for this wiki.`, [{ type: 'italic' }])));
+  return { title, cat: shelf(lay.cat?.(d, here)), blocks: full, links: [...links.values()], site, rights, here };
+}
+async function readSite(u, { pictures, fetchPages }) {
+  const [p] = await fetchPages([u.href]);
+  if (p.error) throw oops([401, 403, 429, 503].includes(p.status) ? `That site refuses to be read by other programs (it answered ${p.status}). If you can download your wiki there, give the file instead; otherwise copy and paste works.` : p.status === 404 ? 'That page isn’t there. Check the address.' : `The page couldn’t be read: ${p.error}.`);
+  if (/\/(login|sign_?in)(\/|$|\?)/i.test(new URL(p.at || p.url).pathname)) throw oops('That page is private: the site asks for a login. Download your wiki there and give the file here. How is written below.');
+  const first = readPage(p, pictures);
+  if (!first.links.length && inlText(first.blocks.slice(0, -2)).length < 40) throw oops('The page came back empty: that site only draws it on the screen. If you can download your wiki there, give the file instead; otherwise copy and paste works.');
+  const links = first.links.slice(0, 1000), got = new Map(), notes = [];
+  if (links.length) notes.push(`The page you gave is ticked. The other ${links.length === 1 ? 'one is a page' : `${links.length} are pages`} it links to: tick what you want as well, up to 200 at a time.`);
+  if (first.links.length > links.length) notes.push('It links to even more pages. Give the address of a smaller page for the others.');
+  notes.push(`Every page gets a line that says where it came from${first.rights ? `, because the site shares its text under the ${first.rights}` : ''}. Text from the official D&D books is fine as a draft for yourself, but don’t publish it.`);
+  if (!pictures) notes.push('The pictures stay behind.');
+  const pages = [{ title: first.title, cat: first.cat, keys: ['url:' + hostKey(first.here), 'url:' + hostKey(u)], blocks: first.blocks, on: true }];
+  for (const l of links) {
+    const t = new URL(l.url), k = hostKey(t), slug = decodeURI8(t.pathname.split('/').filter(Boolean).pop() || '').replace(/^[^:]*:/, '').replace(/[-_]+/g, ' ');
+    pages.push({ title: l.name.length > 1 && !/^(here|link|this|more|read more|\d+)$/i.test(l.name) ? l.name : slug, cat: shelf(t.pathname.match(/^\/([^:/]+):/)?.[1]), keys: ['url:' + k], on: false, url: l.url,
+      load: async () => { const r = got.get(l.url); if (!r || r.error) throw oops(r?.error || 'not fetched'); const { title, cat, blocks } = readPage(r, pictures); return { title: title || l.name, cat, blocks }; } });
+  }
+  const before = async chosen => {   // the job brings many at once, so everything is asked for together
+    const want = chosen.filter(x => x.url && !x.blocks).map(x => x.url).filter(x => !got.has(x));
+    if (want.length > 200) throw oops(`That’s ${want.length} pages. Tick at most 200 at a time.`);
+    for (let i = 0; i < want.length; i += 50) for (const r of await fetchPages(want.slice(i, i + 50), i, want.length)) if (!r.error) got.set(r.url, r);
+  };
+  return { ...ready({ from: first.site, pages, notes }), before };
+}
+
 /* ═════════ an address: Fandom and every other wiki that runs MediaWiki ═════════ */
-const EXPORT_ONLY = [[/worldanvil\.com/i, 'World Anvil'], [/kanka\.io/i, 'Kanka'], [/legendkeeper\.com/i, 'LegendKeeper'], [/obsidianportal\.com/i, 'Obsidian Portal'], [/notion\.(so|site|com)/i, 'Notion'], [/dndbeyond\.com/i, 'D&D Beyond'], [/wikidot\.com/i, 'Wikidot']];
-export async function readLink(address, { pictures } = {}) {
+const EXPORT_ONLY = [[/worldanvil\.com/i, 'World Anvil'], [/legendkeeper\.com/i, 'LegendKeeper'], [/obsidianportal\.com/i, 'Obsidian Portal'], [/notion\.(so|site|com)/i, 'Notion'], [/dndbeyond\.com/i, 'D&D Beyond']];
+export async function readLink(address, env = {}) {
+  const { pictures } = env;
   let u;
   try { u = new URL(/^https?:/i.test(address) ? address : 'https://' + address); } catch { throw oops('That isn’t a web address.'); }
   const other = EXPORT_ONLY.find(([re]) => re.test(u.hostname));
-  if (other) throw oops(/Beyond|Wikidot/.test(other[1]) ? `${other[1]} doesn’t let other sites read its pages. Copy what you need there and paste it into a page here.` : `${other[1]} doesn’t let other sites read its pages, but you can download your world there and give the file here. How is written below.`);
+  if (other) throw oops(/Beyond/.test(other[1]) ? `Nearly everything on ${other[1]} is copyrighted, so there is no import for it. You can copy what you need for yourself and paste it into a draft.` : `${other[1]} doesn’t let other sites read its pages, but you can download your world there and give the file here. How is written below.`);
+  if (/(^|\.)(wikidot\.com|kanka\.io)$/i.test(u.hostname)) return readSite(u, env);
   const pre = u.pathname.match(/^\/[a-z]{2,3}(-[a-z]+)?(?=\/wiki(\/|$)|\/?$)/)?.[0].replace(/\/$/, '') || '';
   let api = '', site = null;
   const ask = async (q, base = api) => {
@@ -513,7 +590,7 @@ export async function readLink(address, { pictures } = {}) {
     return r.json();
   };
   for (const p of [...new Set([pre + '/api.php', '/w/api.php', '/api.php', '/mediawiki/api.php', '/wiki/api.php'])]) try { site = (await ask({ action: 'query', meta: 'siteinfo', siprop: 'general|rightsinfo' }, u.origin + p)).query; if (site?.general) { api = u.origin + p; break; } } catch {}
-  if (!api) throw oops('That site can’t be read from here. If you can download your wiki there, give the file instead; otherwise copy and paste works for single pages.');
+  if (!api) return readSite(u, env);
   const g = site.general, artPath = (g.articlepath || '/wiki/$1').replace('$1', '');
   const nameOf = url => { const t = url.searchParams.get('title') || (url.pathname.startsWith(artPath) ? url.pathname.slice(artPath.length) : ''); try { return decodeURIComponent(t).replace(/_/g, ' '); } catch { return ''; } };
   const want = nameOf(u);
